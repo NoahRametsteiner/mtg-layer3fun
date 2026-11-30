@@ -23,7 +23,7 @@
         : { cards: await api("featured") };
       if (sequence !== request) return; // A more recent query already owns the screen.
       cards = nextPage === 1 ? data.cards : [...cards, ...data.cards]; // Replace new searches or append another page.
-      shown = nextPage === 1 ? 30 : Math.min(shown + 10, cards.length); // Show compact groups of nine printings.
+      shown = nextPage === 1 ? 30 : Math.min(shown + 18, cards.length); // Show compact groups of nine printings.
       active = term; // Record the query shown in the grid.
       page = nextPage; // Remember the last downloaded page.
       total = data.total ?? cards.length; // Report the provider's total when supplied.
@@ -37,7 +37,7 @@
   }
   function showMore() {
     if (shown < cards.length)
-      shown = Math.min(shown + 10, cards.length); // Reveal printings already downloaded.
+      shown = Math.min(shown + 18, cards.length); // Reveal printings already downloaded.
     else load(active, page + 1); // Request the next Scryfall page only when needed.
   }
   onMount(() => {
