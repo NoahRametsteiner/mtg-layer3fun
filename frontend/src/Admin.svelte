@@ -1,4 +1,5 @@
 <script>
+  import Saturn from './Saturn.svelte' // Share the original globe and independently orbiting ASCII rings.
   import { onMount } from 'svelte' // Check the server-side admin session when the page opens.
   import { api, countCards, euros } from './shared.js' // Use the same receipt and EUR formatting as My orders.
   import Icon from './Icon.svelte' // Keep the admin interface consistent with the workshop.
@@ -105,7 +106,7 @@
   />
 </svelte:head>
 <!-- Reuse the same full-page animated artwork as the storefront. -->
-<div class="site-backdrop" aria-hidden="true"><img class="orbit" src="/orbit.png" alt="" /></div>
+<Saturn />
 <header>
   <div class="header-inner">
     <a class="brand" href="/">

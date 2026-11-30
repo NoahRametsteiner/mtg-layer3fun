@@ -1,4 +1,5 @@
 <script>
+  import Saturn from './Saturn.svelte' // Share the original globe and independently orbiting ASCII rings.
   import { onMount, tick } from 'svelte' // Restore the account and return focus after dialog changes.
   import Catalog from './Catalog.svelte' // Search and select Scryfall printings.
   import Queue from './Queue.svelte' // Show quantities and independent sheet counters.
@@ -171,7 +172,7 @@
 <!-- Track native hash navigation, including browser Back and Forward. -->
 <svelte:window on:hashchange={navigate} />
 <!-- The fixed artwork belongs to every page and stays clear of clicks and keyboard focus. -->
-<div class="site-backdrop" aria-hidden="true"><img class="orbit" src="/orbit.png" alt="" /></div>
+<Saturn />
 <!-- Keep branding, the two work areas and account access available on every page. -->
 <header>
   <div class="header-inner">
