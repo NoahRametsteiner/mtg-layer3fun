@@ -5,6 +5,11 @@ services:
     env_file: .env # Read SMTP settings from a private file on your host.
     ports:
       - "127.0.0.1:8000:8000" # Expose the application to the host's HTTPS reverse proxy.
+    read_only: true # Application files are immutable at runtime.
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m # Provide bounded scratch space with a read-only root filesystem.
+    cap_drop: [ALL] # The unprivileged HTTP service needs no Linux capabilities.
+    security_opt: [no-new-privileges:true] # Prevent privilege elevation inside the container.
     volumes:
       - workshop-data:/app/data # Preserve sessions, order history and pending email across rebuilds.
     restart: unless-stopped # Bring the workshop back after a host restart.

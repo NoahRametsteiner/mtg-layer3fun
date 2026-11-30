@@ -9,12 +9,12 @@ import time  # Schedule delivery retries.
 from email.message import EmailMessage  # Construct properly encoded plain-text messages.
 from threading import Event  # Wake the worker after checkout or during shutdown.
 from .pricing import euros  # Print saved amounts in EUR.
-from .storage import database  # Read and update durable notification state.
+from .storage import ROOT, database  # Read and update durable notification state.
 
 wake = Event()  # Signal that a new order may be ready for delivery.
 
 
-def send(to, subject, body, message_id=None):
+def send(to, subject, body, message_id=None, *, html=None):
     message = EmailMessage()  # Let the standard library handle headers and encoding.
     message["From"] = os.environ["MAIL_FROM"]  # Use the sender approved by the SMTP provider.
     message["To"] = to  # Deliver to the verified user or configured owner.
@@ -22,6 +22,10 @@ def send(to, subject, body, message_id=None):
     if message_id:  # Give retries of an order notification the same Message-ID.
         message["Message-ID"] = message_id
     message.set_content(body)  # Use plain text for compatibility with all mail clients.
+    if html:
+        message.add_alternative(
+            html, subtype="html"
+        )  # Add a rich version alongside the accessible plain text.
     mode = os.getenv("SMTP_SECURITY", "starttls")  # Choose explicit TLS or TLS from connection start.
     if mode not in {"starttls", "ssl"}:  # Refuse accidental plaintext delivery.
         raise ValueError("SMTP_SECURITY must be starttls or ssl")
@@ -41,6 +45,16 @@ def send(to, subject, body, message_id=None):
         if os.getenv("SMTP_USER"):  # Relays using IP authentication can omit a username.
             smtp.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
         smtp.send_message(message)  # Raise if delivery fails so callers can handle it.
+
+
+def send_code(email, code):
+    template = (ROOT / "backend/otp.html").read_text(
+        encoding="utf-8"
+    )  # Keep email design separate from delivery.
+    text = f"Your MTG Layer3Fun sign-in code is {code}. It expires in 10 minutes.\n\nIf you did not request it, you can ignore this email."
+    send(
+        email, "Your MTG Layer3Fun sign-in code", text, html=template.replace("{{code}}", code)
+    )  # The only substitution is six server-generated digits.
 
 
 def notify(order):

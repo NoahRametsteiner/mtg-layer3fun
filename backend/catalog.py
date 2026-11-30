@@ -10,8 +10,14 @@ from urllib.error import HTTPError, URLError  # Translate upstream errors into a
 from urllib.parse import urlencode  # Escape card names and search expressions.
 from urllib.request import Request, urlopen  # Fetch JSON without an extra HTTP dependency.
 
-from fastapi import APIRouter, HTTPException, Query  # Declare the public catalog routes.
+from fastapi import (
+    APIRouter,
+    HTTPException,
+    Query,
+    Request as BrowserRequest,
+)  # Declare the public catalog routes.
 from pydantic import BaseModel, Field  # Bound incoming decklists before parsing.
+from .security import rate_limit  # Protect shared upstream capacity on a public hostname.
 from .storage import database, save_cards  # Save only catalog data supplied by Scryfall.
 
 router = APIRouter(prefix="/api")  # Keep all browser-facing endpoints under the same origin.
@@ -102,7 +108,10 @@ def search_page(q, page, hour):
 
 
 @router.get("/cards")
-def search(q: str = Query(min_length=1, max_length=220), page: int = Query(1, ge=1)):
+def search(
+    request: BrowserRequest, q: str = Query(min_length=1, max_length=220), page: int = Query(1, ge=1)
+):
+    rate_limit(request, "search", 45, 60)  # Limit repeated queries from a single visitor.
     return search_page(
         q.strip(), page, int(time.time() // 3600)
     )  # Cache repeated queries for the current hour.
@@ -213,7 +222,8 @@ def matches(card, key):
 
 
 @router.post("/deck")
-def import_deck(deck: Deck):
+def import_deck(deck: Deck, request: BrowserRequest):
+    rate_limit(request, "deck", 6, 60)  # Imports can fan out to several upstream lookups.
     source = deck.text.strip()  # Ignore surrounding whitespace from the clipboard.
     rows = (
         public_deck(source) if source.startswith(("http://", "https://")) else identifiers(source)

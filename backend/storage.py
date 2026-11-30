@@ -34,16 +34,26 @@ def initialize():
             CREATE TABLE IF NOT EXISTS sends(email TEXT, ip TEXT, created INTEGER);
             -- Keep only hashes of browser session tokens.
             CREATE TABLE IF NOT EXISTS sessions(digest TEXT PRIMARY KEY, email TEXT, expires INTEGER);
+            -- Isolate administrator sessions from customer email sessions.
+            CREATE TABLE IF NOT EXISTS admin_sessions(digest TEXT PRIMARY KEY, expires INTEGER NOT NULL);
+            -- Keep separate bounded request windows for costly operations and authentication.
+            CREATE TABLE IF NOT EXISTS request_limits(ip TEXT, action TEXT, used INTEGER, expires INTEGER, PRIMARY KEY(ip,action));
+            CREATE INDEX IF NOT EXISTS request_limits_expiry ON request_limits(expires);
             -- Cache trusted Scryfall data for checkout and exact printing identification.
             CREATE TABLE IF NOT EXISTS cards(id TEXT PRIMARY KEY, payload TEXT NOT NULL);
             -- Store the order and its pending email together. A request key prevents duplicate checkout.
             CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY, email TEXT, request_key TEXT, created INTEGER,
-                items TEXT, total_cents INTEGER NOT NULL, notified INTEGER DEFAULT 0, retry_after INTEGER DEFAULT 0, UNIQUE(email, request_key));
+                items TEXT, total_cents INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'Received', notified INTEGER DEFAULT 0, retry_after INTEGER DEFAULT 0, UNIQUE(email, request_key));
+            CREATE INDEX IF NOT EXISTS orders_email_created ON orders(email,created);
         """)
         db.execute("BEGIN IMMEDIATE")  # Migrate the schema and all legacy receipts together.
         columns = {
             row["name"] for row in db.execute("PRAGMA table_info(orders)")
         }  # Identify the original schema.
+        if "status" not in columns:
+            db.execute(
+                "ALTER TABLE orders ADD COLUMN status TEXT NOT NULL DEFAULT 'Received'"
+            )  # Existing receipts begin at Received.
         if "total_cents" not in columns:  # Run exactly once for a database from the unpriced release.
             db.execute(
                 "ALTER TABLE orders ADD COLUMN total_cents INTEGER"

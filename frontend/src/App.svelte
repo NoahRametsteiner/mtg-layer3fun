@@ -247,7 +247,7 @@
           <details class="order-detail">
             <summary>
               <strong>{order.id}</strong><span>
-                {new Date(order.created * 1000).toLocaleDateString()} · {countCards(order.items)} cards · {euros(order.total_cents)}
+                {new Date(order.created * 1000).toLocaleDateString()} · {countCards(order.items)} cards · {euros(order.total_cents)} · <b class="order-status">{order.status}</b>
               </span>
             </summary>
             {#each order.items as row}<div class="history-row">

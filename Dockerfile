@@ -30,4 +30,4 @@ RUN useradd --system --uid 10001 workshop && mkdir /app/data && chown workshop /
 # Run requests and mail delivery with restricted permissions.
 USER workshop
 # Use one process to coordinate SMTP delivery and the Scryfall request limit.
-CMD ["python", "-m", "uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+CMD ["python", "-m", "uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--proxy-headers", "--no-server-header"]

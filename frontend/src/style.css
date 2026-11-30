@@ -236,11 +236,11 @@ nav a.active::after {
 
 .orbit {
   position: absolute; /* Anchor Saturn in the open space below the order panel. */
-  width: clamp(26rem, 47vw, 54rem); /* Scale the original artwork with the viewport. */
-  right: -3vw; /* Let the outer ring extend into the page margin. */
-  bottom: -1.5rem; /* Keep the planet near the lower edge. */
+  width: clamp(52rem, 92vw, 110rem); /* Scale the original artwork with the viewport. */
+  right: -17vw; /* Let the outer ring extend into the page margin. */
+  bottom: -5vw; /* Keep the planet near the lower edge. */
   opacity: .80; /* Keep Saturn legible against the charcoal grid. */
-  animation: drift 12s ease-in-out infinite alternate; /* Retain the original gentle drift. */
+  animation: drift 16s ease-in-out infinite alternate; /* Retain the original gentle drift. */
 }
 
 .meta {
@@ -262,9 +262,8 @@ h1 span {
 }
 
 @keyframes drift {
-  to {
-    transform: translate(3px,-3px) rotate(1deg); /* Move, rotate or scale this element. */
-  }
+  from { transform: translate3d(-2vw, -1.5vh, 0) rotate(-4deg); } /* Start the planet slightly above its anchor. */
+  to { transform: translate3d(2vw, 1.5vh, 0) rotate(4deg); } /* Float and tilt the rings continuously. */
 }
 
 /* Allocate more width to card art and keep the sheet tracker visible during browsing. */
@@ -837,8 +836,8 @@ footer {
 
 @media (max-width: 800px) {
   .orbit {
-    width: min(78vw, 34rem); /* Keep the rings recognizable in the single-column layout. */
-    right: -7vw; /* Place the art toward the open side of the heading. */
+    width: min(146vw, 66rem); /* Keep the rings recognizable in the single-column layout. */
+    right: -36vw; /* Place the art toward the open side of the heading. */
     top: 1rem; /* Keep some artwork visible near the catalog and history titles. */
     bottom: auto; /* Release the desktop lower-edge anchor. */
     opacity: .60; /* Preserve text contrast where the artwork meets the controls. */
@@ -923,3 +922,14 @@ footer {
     transition: none !important; /* Smooth changes between interaction states. */
   }
 }
+
+/* Keep long customer addresses readable alongside the editable admin status. */
+.admin-main { padding-block: clamp(24px, 4vw, 60px); }
+.admin-main > * + * { margin-top: 18px; }
+.admin-main h1 { font-size: clamp(2rem, 5vw, 4rem); }
+.admin-signin { max-width: 28rem; padding: 22px; background: var(--panel); border: 1px solid var(--line); }
+.admin-status { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-top: 14px; }
+.admin-status label { display: grid; gap: 5px; color: var(--muted); font-size: .85rem; }
+.admin-status select { font-size: .92rem; min-width: 9rem; }
+.admin-order summary { overflow-wrap: anywhere; }
+.order-status { color: var(--ink); font-weight: 600; } /* Show the latest saved status on customer receipts. */

@@ -21,9 +21,21 @@ from fastapi import (
     Request,
     Response,
 )  # Define HTTP routes and authenticate requests.
-from fastapi.responses import JSONResponse  # Return readable errors from request guards.
+from fastapi.responses import FileResponse, JSONResponse  # Return readable errors from request guards.
 from fastapi.staticfiles import StaticFiles  # Serve the compiled Svelte app from this same process.
 from pydantic import BaseModel, EmailStr, Field  # Validate and bound client data.
+from fastapi.exceptions import (
+    RequestValidationError,
+)  # Hide submitted authentication data on validation failures.
+from fastapi.exception_handlers import (
+    request_validation_exception_handler,
+)  # Keep ordinary field validation messages.
+from .admin import router as admin_router  # Mount the owner-only order API.
+from .security import (
+    BrowserSecurity,
+    public_origin,
+    rate_limit,
+)  # Enforce origin, body and client limits.
 from . import mail  # Share SMTP delivery between sign-in and order notifications.
 from .catalog import router  # Include search and deck import.
 from .pricing import configured_prices, snapshot_cost  # Quote and save prices using integer euro cents.
@@ -38,6 +50,7 @@ session_lifetime = 30 * 86400  # Sign back in after thirty days.
 
 @asynccontextmanager
 async def lifespan(app):
+    app.state.origin = public_origin()  # Validate deployment trust settings before serving traffic.
     app.state.prices = configured_prices()  # Validate the price settings before accepting orders.
     initialize()  # Create tables and register the featured printings before accepting requests.
     stop = Event()  # Signal a clean shutdown to the delivery worker.
@@ -51,31 +64,25 @@ async def lifespan(app):
         worker.join(timeout=15)  # Let in-flight SMTP finish within its timeout.
 
 
-app = FastAPI(title="MTG Layer3Fun", lifespan=lifespan, docs_url=None, redoc_url=None)  # Expose the shop.
+app = FastAPI(
+    title="MTG Layer3Fun", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
+)  # Expose the shop.
 app.include_router(router)  # Register exact-print catalog and decklist endpoints.
 
 
-@app.middleware("http")
-async def guard(request: Request, call_next):
-    if request.method == "POST":  # All writes use JSON from the same-origin app.
-        if request.headers.get("content-type", "").split(";")[0].lower() != "application/json":
-            return JSONResponse(
-                {"detail": "Send application/json."}, status_code=415
-            )  # Refuse cross-site form posts.
-        if request.headers.get("sec-fetch-site") == "cross-site":
-            return JSONResponse(
-                {"detail": "Open the workshop to submit this form."}, status_code=403
-            )  # Refuse cross-site browser writes.
-    response = await call_next(request)  # Dispatch after the request passes the guard.
-    if request.url.path.startswith(
-        "/api/"
-    ):  # Keep account information and order history out of shared caches.
-        response.headers["Cache-Control"] = "no-store"
-    response.headers["X-Content-Type-Options"] = "nosniff"  # Honor declared content types.
-    response.headers["Referrer-Policy"] = (
-        "strict-origin-when-cross-origin"  # Limit cross-origin referrer details.
-    )
-    return response
+app.include_router(admin_router)  # Authentication is enforced by each administrative route.
+app.add_middleware(BrowserSecurity)  # Protect public and private routes, including their error responses.
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    if request.url.path in {"/api/admin/login", "/api/auth/verify"}:
+        return JSONResponse(
+            {"detail": "Check the sign-in details and try again."}, status_code=422
+        )  # Do not reflect tokens or codes.
+    return await request_validation_exception_handler(
+        request, exc
+    )  # Preserve useful validation messages elsewhere.
 
 
 class Address(BaseModel):
@@ -124,11 +131,7 @@ def request_code(body: Address, request: Request):
             "INSERT OR REPLACE INTO codes VALUES (?, ?, ?, 5)", (email, digest, now + 600)
         )  # Replace older codes.
     try:
-        mail.send(
-            email,
-            "Your MTG Layer3Fun sign-in code",
-            f"Your sign-in code is {code}. It expires in 10 minutes.\n\nIf you did not request it, you can ignore this email.",
-        )
+        mail.send_code(email, code)  # Deliver the one-time code in both HTML and plain text.
     except (OSError, ValueError, KeyError, smtplib.SMTPException) as exc:
         with database() as db:
             db.execute(
@@ -141,7 +144,8 @@ def request_code(body: Address, request: Request):
 
 
 @app.post("/api/auth/verify")
-def verify(body: Verification, response: Response):
+def verify(body: Verification, response: Response, request: Request):
+    rate_limit(request, "otp-verify", 40, 600)  # Bound guesses across inboxes as well as per code.
     email = str(body.email).casefold()  # Match the same normalized address used during issuance.
     now = int(time.time())  # Check expiry inside the atomic verification operation.
     with database() as db:
@@ -251,6 +255,11 @@ def checkout(order: Order, email=Depends(require_user)):
         ).fetchone()
         if old:  # A lost response or double click must not create another order or email.
             return {"id": old["id"]}
+        recent = db.execute(
+            "SELECT count(*) FROM orders WHERE email=? AND created>?", (email, int(time.time()) - 3600)
+        ).fetchone()[0]
+        if recent >= 20:  # Bound owner email volume; retries above still return the existing receipt.
+            raise HTTPException(429, "Too many new orders in the last hour. Please try again later.")
         items = []  # Build an immutable snapshot using only server-trusted card data.
         for (card_id, finish), qty in quantities.items():
             record = db.execute(
@@ -281,7 +290,7 @@ def checkout(order: Order, email=Depends(require_user)):
 def history(email=Depends(require_user)):
     with database() as db:
         rows = db.execute(
-            "SELECT id,created,items,total_cents FROM orders WHERE email=? ORDER BY created DESC,rowid DESC",
+            "SELECT id,created,items,total_cents,status FROM orders WHERE email=? ORDER BY created DESC,rowid DESC",
             (email,),
         )  # Scope every result to this session.
         return [
@@ -294,6 +303,14 @@ def featured():
     return json.loads(
         (ROOT / "backend/featured.json").read_text()
     )  # Serve the initial catalog without a remote call.
+
+
+@app.get("/mtg-admin", include_in_schema=False)
+@app.get("/mtg-admin/", include_in_schema=False)
+def admin_page():
+    return FileResponse(
+        ROOT / "frontend/dist/index.html"
+    )  # This shell contains no order or account data.
 
 
 app.mount(

@@ -20,7 +20,7 @@ class WorkshopTest(unittest.TestCase):
         messages = []  # Capture outgoing emails without any production credentials.
         unavailable = True  # Simulate an SMTP interruption immediately after checkout.
 
-        def send(to, subject, body, message_id=None):
+        def send(to, subject, body, message_id=None, *, html=None):
             if message_id and unavailable:  # Only order mail fails during the temporary outage.
                 raise OSError("test SMTP interruption")
             messages.append((to, subject, body))  # Preserve delivered codes and fulfillment details.

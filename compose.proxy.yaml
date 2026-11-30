@@ -1,0 +1,8 @@
+# Optional overlay for Nginx or Nginx Proxy Manager on the same Docker host.
+services:
+  workshop:
+    networks: [proxy] # Reach the service as workshop:8000 from the proxy container.
+networks:
+  proxy:
+    external: true # Reuse the existing network already connected to Nginx.
+    name: ${PROXY_NETWORK:?Set PROXY_NETWORK to the existing proxy network in .env}

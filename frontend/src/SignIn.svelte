@@ -41,7 +41,7 @@
       : 'Enter your email to receive a one-time sign-in code.'}
   </p>
   {#if sent}
-    <!-- Numeric keyboard and autocomplete help mobile users enter the code. -->
+    <!-- Pass the pattern as a JavaScript string so Svelte keeps the six-digit quantifier in the HTML. -->
     <label>
       Verification code<input
         bind:this={codeField}
@@ -49,7 +49,7 @@
         placeholder="000000"
         inputmode="numeric"
         autocomplete="one-time-code"
-        pattern="[0-9]{6}"
+        pattern={'[0-9]{6}'}
         maxlength="6"
         required
       />
