@@ -5,22 +5,40 @@ A self-hosted proxy card workshop for friends. Svelte uses classic reactive decl
 ## Start with Docker
 
 1. Extract the archive and open a terminal in the directory containing `compose.yaml`.
-2. Copy the configuration template.
-
-   ```sh
-   cp .env.example .env
-   ```
-
-3. Edit `.env`. Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` and `ORDER_EMAIL`. Set `ORDER_EMAIL` to the inbox where you want to receive orders. The template explains each setting.
-4. Build and start the service.
+2. Edit the supplied `.env`. Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` and `ORDER_EMAIL`. Use the inbox that should receive orders for `ORDER_EMAIL`. The archive's starter configuration contains placeholder mail settings.
+3. Build and start the service.
 
    ```sh
    docker compose up -d --build
    ```
 
-5. Point your existing HTTPS reverse proxy at `http://127.0.0.1:8000` on the Docker host. Keep `COOKIE_SECURE=true` for your friends' site. For an HTTP test on the host itself, set `COOKIE_SECURE=false`, rerun the Compose command and open `http://localhost:8000`.
+4. Point your existing HTTPS reverse proxy at `http://127.0.0.1:8000` on the Docker host. Keep `COOKIE_SECURE=true` for your friends' site. For an HTTP test on the host itself, set `COOKIE_SECURE=false`, rerun the Compose command and open `http://localhost:8000`.
 
 The default port binding is loopback. If your reverse proxy runs in a separate container, put both services on a shared Docker network and use `http://workshop:8000` from the proxy. To count login requests by visitor IP behind a proxy, set Uvicorn's `FORWARDED_ALLOW_IPS` in `.env` to the trusted proxy's address and have the proxy overwrite incoming forwarded headers.
+
+## Upgrade an existing installation
+
+Keep your current `.env`, Compose project name and database volume. From the parent of the existing project, extract the update with the private settings excluded.
+
+```sh
+unzip -o mtg-layer3fun.zip -x 'mtg-layer3fun/.env'
+cd mtg-layer3fun
+docker compose up -d --build
+```
+
+On the first startup, the upgrade records €0.40 per Non Foil card and €0.50 per Foil or Surge Foil card on every previously unpriced order. It freezes these amounts even if you already configured different prices for new orders. Existing email delivery status is preserved.
+
+## Edit card prices
+
+Set the following keys in `.env`. Add them to an existing installation's file if needed. Use whole euro cents per card.
+
+```dotenv
+PRICE_NON_FOIL_CENTS=40
+PRICE_FOIL_CENTS=50
+PRICE_SURGE_FOIL_CENTS=50
+```
+
+After a price edit, run `docker compose up -d` to recreate the service with the new environment. The three defaults also work when an older `.env` omits the keys. The order builder displays the running total above checkout. For example, nine Non Foil cards and nine Foil cards total **€8.10** at the starting prices. Each submitted order stores its own unit prices and total for history and email delivery.
 
 ## Place an order
 
@@ -51,6 +69,7 @@ For public deck URLs, configure your own Moxfield-approved `MOXFIELD_USER_AGENT`
 | `frontend/src/Catalog.svelte`, `PickCard.svelte`, `Queue.svelte` | Search, printing selection and sheet progress |
 | `frontend/src/SignIn.svelte`, `ImportDeck.svelte` | Email login and deck import forms |
 | `frontend/src/style.css` | Palette, responsive layout, font sizes and reduced-motion styles |
+| `backend/pricing.py` | Load current EUR prices and snapshot order costs |
 | `backend/main.py` | Email codes, sessions, server-side sheet rules and order history |
 | `backend/catalog.py` | Scryfall search, rate limiting and decklist parsing |
 | `backend/mail.py` | Login email delivery, owner notification format and retries |

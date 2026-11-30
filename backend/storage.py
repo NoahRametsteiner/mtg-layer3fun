@@ -6,6 +6,8 @@ import sqlite3  # Use Python's built-in transactional database.
 from contextlib import contextmanager  # Close each connection after its request.
 from pathlib import Path  # Resolve packaged files independently of the working directory.
 
+from .pricing import ORIGINAL_CENTS, snapshot_cost  # Backfill receipts with the agreed original rates.
+
 ROOT = Path(__file__).resolve().parent.parent  # Locate the project and its built frontend.
 
 
@@ -36,8 +38,25 @@ def initialize():
             CREATE TABLE IF NOT EXISTS cards(id TEXT PRIMARY KEY, payload TEXT NOT NULL);
             -- Store the order and its pending email together. A request key prevents duplicate checkout.
             CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY, email TEXT, request_key TEXT, created INTEGER,
-                items TEXT, notified INTEGER DEFAULT 0, retry_after INTEGER DEFAULT 0, UNIQUE(email, request_key));
+                items TEXT, total_cents INTEGER NOT NULL, notified INTEGER DEFAULT 0, retry_after INTEGER DEFAULT 0, UNIQUE(email, request_key));
         """)
+        db.execute("BEGIN IMMEDIATE")  # Migrate the schema and all legacy receipts together.
+        columns = {
+            row["name"] for row in db.execute("PRAGMA table_info(orders)")
+        }  # Identify the original schema.
+        if "total_cents" not in columns:  # Run exactly once for a database from the unpriced release.
+            db.execute(
+                "ALTER TABLE orders ADD COLUMN total_cents INTEGER"
+            )  # Retain orders, sessions and email state.
+            for row in db.execute("SELECT id, items FROM orders ORDER BY rowid"):
+                items = json.loads(row["items"])  # Load the original printings and quantities.
+                total = snapshot_cost(
+                    items, ORIGINAL_CENTS
+                )  # Always use 40/50/50, regardless of current settings.
+                db.execute(
+                    "UPDATE orders SET items=?, total_cents=? WHERE id=?",
+                    (json.dumps(items), total, row["id"]),
+                )  # Freeze the receipt without requeuing mail.
         featured = json.loads((ROOT / "backend/featured.json").read_text())  # Load the starter printings.
         save_cards(db, featured)  # Recognize these printings even before the first live search.
 

@@ -48,7 +48,7 @@
 <!-- Group search, import and exact printing selection in one catalog. -->
 <section class="catalog" aria-labelledby="catalog-title">
   <div class="section-head">
-    <h2 id="catalog-title">Card catalog</h2>
+    <h1 id="catalog-title">Card catalog</h1>
     <button class="secondary" on:click={openImport}>
       <Icon name="import" size={16} />Import decklist
     </button>

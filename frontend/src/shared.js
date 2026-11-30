@@ -1,6 +1,9 @@
 export const finishes = ['Non Foil', 'Foil', 'Surge Foil'] // Keep the print options in their production order.
 export const countCards = (rows) => rows.reduce((sum, row) => sum + row.qty, 0) // Count copies, including repeats.
 
+const euroFormat = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'EUR' }) // Follow the visitor's number formatting.
+export const euros = (cents) => euroFormat.format(cents / 100) // Convert cents only when displaying a price.
+
 export async function api(path, body) {
   const options =
     body === undefined

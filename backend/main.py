@@ -26,6 +26,7 @@ from fastapi.staticfiles import StaticFiles  # Serve the compiled Svelte app fro
 from pydantic import BaseModel, EmailStr, Field  # Validate and bound client data.
 from . import mail  # Share SMTP delivery between sign-in and order notifications.
 from .catalog import router  # Include search and deck import.
+from .pricing import configured_prices, snapshot_cost  # Quote and save prices using integer euro cents.
 from .storage import ROOT, database, initialize  # Use one persistent SQLite database.
 
 code_key = secrets.token_bytes(
@@ -37,6 +38,7 @@ session_lifetime = 30 * 86400  # Sign back in after thirty days.
 
 @asynccontextmanager
 async def lifespan(app):
+    app.state.prices = configured_prices()  # Validate the price settings before accepting orders.
     initialize()  # Create tables and register the featured printings before accepting requests.
     stop = Event()  # Signal a clean shutdown to the delivery worker.
     worker = Thread(target=mail.deliver_orders, args=(stop,), daemon=True)  # One worker owns the outbox.
@@ -196,6 +198,11 @@ def require_user(email=Depends(current_user)):
     return email
 
 
+@app.get("/api/prices")
+def current_prices():
+    return app.state.prices  # Guests and signed-in buyers see the same active per-card rates.
+
+
 @app.get("/api/me")
 def me(email=Depends(current_user)):
     return {"email": email}  # Restore an existing session when the app opens.
@@ -219,6 +226,9 @@ class Line(BaseModel):
 
 
 class Order(BaseModel):
+    expected_total_cents: int | None = Field(
+        default=None, ge=0, strict=True
+    )  # Updated clients confirm the amount displayed.
     key: UUID  # Reusing this key safely retries an interrupted checkout.
     items: list[Line] = Field(min_length=1, max_length=300)  # Keep an order within a practical size.
 
@@ -251,10 +261,17 @@ def checkout(order: Order, email=Depends(require_user)):
             items.append(
                 {"card": json.loads(record["payload"]), "finish": finish, "qty": qty}
             )  # Keep the details for fulfillment.
+        total = snapshot_cost(
+            items, app.state.prices
+        )  # The server prices trusted quantities and finishes.
+        if order.expected_total_cents is not None and order.expected_total_cents != total:
+            raise HTTPException(
+                409, "Prices changed. Review the updated total before placing your order."
+            )
         identifier = "L3-" + secrets.token_hex(6).upper()  # Generate a recognizable order reference.
         db.execute(
-            "INSERT INTO orders(id,email,request_key,created,items) VALUES(?,?,?,?,?)",
-            (identifier, email, str(order.key), int(time.time()), json.dumps(items)),
+            "INSERT INTO orders(id,email,request_key,created,items,total_cents) VALUES(?,?,?,?,?,?)",
+            (identifier, email, str(order.key), int(time.time()), json.dumps(items), total),
         )  # Save before attempting SMTP.
     mail.wake.set()  # Deliver the pending notification after the order commits.
     return {"id": identifier}
@@ -264,7 +281,8 @@ def checkout(order: Order, email=Depends(require_user)):
 def history(email=Depends(require_user)):
     with database() as db:
         rows = db.execute(
-            "SELECT id,created,items FROM orders WHERE email=? ORDER BY created DESC,rowid DESC", (email,)
+            "SELECT id,created,items,total_cents FROM orders WHERE email=? ORDER BY created DESC,rowid DESC",
+            (email,),
         )  # Scope every result to this session.
         return [
             {**dict(row), "items": json.loads(row["items"])} for row in rows

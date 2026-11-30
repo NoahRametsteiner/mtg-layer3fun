@@ -8,6 +8,7 @@ import ssl  # Verify the SMTP server's TLS certificate.
 import time  # Schedule delivery retries.
 from email.message import EmailMessage  # Construct properly encoded plain-text messages.
 from threading import Event  # Wake the worker after checkout or during shutdown.
+from .pricing import euros  # Print saved amounts in EUR.
 from .storage import database  # Read and update durable notification state.
 
 wake = Event()  # Signal that a new order may be ready for delivery.
@@ -47,6 +48,7 @@ def notify(order):
     lines = [
         f"Order {order['id']}",
         f"Customer: {order['email']}",
+        f"Order total: {euros(order['total_cents'])}",  # Use the saved receipt even if delivery is retried later.
         "",
     ]  # Identify the order and its owner.
     for finish in ("Non Foil", "Foil", "Surge Foil"):  # Group the print job by physical stock.
@@ -61,6 +63,7 @@ def notify(order):
                 lines.extend(
                     [
                         f"  {item['qty']} × {card['name']} ({card['set']}) {card['number']}",
+                        f"  {euros(item['unit_cents'])} each · {euros(item['qty'] * item['unit_cents'])} for this line",
                         f"  {card['url']}",
                     ]
                 )

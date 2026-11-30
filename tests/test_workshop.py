@@ -186,3 +186,100 @@ class WorkshopTest(unittest.TestCase):
         fetch.assert_called_once_with(
             "https://api2.moxfield.com/v3/decks/all/PublicDeck123", agent="test-agent"
         )  # Use the configured provider identity.
+
+    def test_frozen_prices_across_upgrades(self):
+        """Migrate an old order, price a new one, then change .env and retry both reads and checkout."""
+        from backend.main import (
+            require_user,
+        )  # Exercise the normal order routes with a fixed test identity.
+
+        email = "buyer@example.com"  # Both saved receipts belong to this buyer.
+        card = json.loads((ROOT / "backend/featured.json").read_text())[
+            0
+        ]  # Reuse a real, recognized printing.
+        items = [
+            {"card": card, "finish": finish, "qty": 9} for finish in ("Non Foil", "Foil", "Surge Foil")
+        ]
+        original_rates = [40, 50, 50]  # These apply to unpriced orders even with a customized .env.
+        new_rates = [55, 61, 70]  # Deliberately make each finish distinct to catch mapping errors.
+        settings = dict(
+            zip(
+                ("PRICE_NON_FOIL_CENTS", "PRICE_FOIL_CENTS", "PRICE_SURGE_FOIL_CENTS"),
+                map(str, new_rates),
+            )
+        )
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.dict(
+                os.environ,
+                {**settings, "DB_PATH": str(Path(tmp) / "old.db"), "ORDER_EMAIL": "owner@example.com"},
+            ),
+            patch.object(mail, "deliver_orders"),
+            patch.dict(app.dependency_overrides, {require_user: lambda: email}),
+        ):
+            with database() as db:
+                db.execute("""CREATE TABLE orders(id TEXT PRIMARY KEY, email TEXT, request_key TEXT, created INTEGER,
+                    items TEXT, notified INTEGER DEFAULT 0, retry_after INTEGER DEFAULT 0, UNIQUE(email, request_key))""")  # Original schema.
+                db.execute(
+                    "INSERT INTO orders VALUES(?,?,?,?,?,1,0)",
+                    ("L3-LEGACY", email, str(uuid4()), 1, json.dumps(items)),
+                )  # Already notified.
+            order = {
+                "key": str(uuid4()),
+                "items": [
+                    {"id": card["id"], "finish": row["finish"], "qty": row["qty"]} for row in items
+                ],
+            }
+            with TestClient(app) as client:
+                self.assertEqual(
+                    list(client.get("/api/prices").json().values()), new_rates
+                )  # Live quotes read the environment.
+                legacy = client.get("/api/orders").json()[
+                    0
+                ]  # The first boot upgrades the original receipt.
+                self.assertEqual(
+                    [row["unit_cents"] for row in legacy["items"]], original_rates
+                )  # Freeze the original per-card rates.
+                self.assertEqual(legacy["total_cents"], 1260)  # Three old sheets cost €12.60.
+                self.assertEqual(
+                    client.post("/api/orders", json={**order, "expected_total_cents": 1260}).status_code,
+                    409,
+                )  # Require a fresh quote.
+                self.assertEqual(
+                    len(client.get("/api/orders").json()), 1
+                )  # An outdated quote creates no order.
+                order["expected_total_cents"] = 1674  # 9 × (55 + 61 + 70) cents at today's prices.
+                receipt = client.post(
+                    "/api/orders", json=order
+                ).json()  # Store a second receipt at the current price.
+                self.assertIn("id", receipt)
+            with patch.dict(os.environ, {"PRICE_FOIL_CENTS": "80"}), TestClient(app) as client:
+                self.assertEqual(
+                    client.get("/api/prices").json()["Foil"], 80
+                )  # A restart applies an edited .env.
+                saved, old = client.get(
+                    "/api/orders"
+                ).json()  # Read both receipts after the second startup.
+                self.assertEqual(old, legacy)  # The migration does not run again.
+                self.assertEqual(
+                    [row["unit_cents"] for row in saved["items"]], new_rates
+                )  # The second receipt keeps its rates.
+                self.assertEqual(saved["total_cents"], 1674)  # Its total is independent of the new quote.
+                self.assertEqual(
+                    client.post("/api/orders", json=order).json(), receipt
+                )  # Retry returns the prior sale at its original price.
+                with database() as db:
+                    self.assertEqual(
+                        db.execute("SELECT notified FROM orders WHERE id='L3-LEGACY'").fetchone()[0], 1
+                    )  # Preserve delivery state.
+                    pending = db.execute(
+                        "SELECT * FROM orders WHERE id=?", (receipt["id"],)
+                    ).fetchone()  # Simulate a delayed notification.
+                with patch.object(mail, "send") as delivered:
+                    mail.notify(pending)  # Render from the saved line items and total.
+                    self.assertIn(
+                        "Order total: €16.74", delivered.call_args.args[2]
+                    )  # Mail agrees with the receipt.
+                    self.assertIn(
+                        "€0.61 each", delivered.call_args.args[2]
+                    )  # Delayed delivery keeps the historical foil rate.

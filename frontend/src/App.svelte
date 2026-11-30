@@ -7,8 +7,10 @@
   import ImportDeck from './ImportDeck.svelte' // Import Moxfield lists and links.
   import PickCard from './PickCard.svelte' // Configure a printing before adding it.
   import Icon from './Icon.svelte' // Draw the compact workshop icons.
-  import { api, loadDraft, countCards } from './shared.js' // Share requests, persistence and arithmetic.
+  import { api, loadDraft, countCards, euros } from './shared.js' // Share requests, persistence and arithmetic.
 
+  let prices = null // Keep the current per-finish prices returned by FastAPI.
+  let priceError = '' // Offer a retry if the live rates cannot be loaded.
   let draft = loadDraft() // Recover the saved order or create an empty one.
   let email = null // Hold the verified address returned by FastAPI.
   let modal = '' // Select the open dialog, if any.
@@ -24,6 +26,7 @@
   let sessionReady = false // Enable account actions after checking the cookie.
   let historyVersion = 0 // Ignore a response belonging to an earlier session.
   let opener // Restore keyboard focus to the button that opened a dialog.
+  $: totalCents = prices ? draft.items.reduce((sum, row) => sum + row.qty * prices[row.finish], 0) : null // Reprice the draft on every edit.
   $: {
     try {
       localStorage.setItem('mtg-layer3fun.draft', JSON.stringify(draft)) // Save quantities, printings and the checkout retry key.
@@ -45,7 +48,14 @@
     page = location.hash === '#orders' ? 'orders' : 'workshop' // Let Back, Forward and direct links restore navigation.
     if (page === 'orders' && email) await readOrders() // Fetch history only for a signed-in visitor.
   }
+  async function loadPrices() {
+    prices = null // Prevent checkout until the current quote is available.
+    priceError = '' // Clear the last price-loading error.
+    try { prices = await api('prices') } // Use the current server-side rates for every visitor.
+    catch { priceError = 'Could not load card prices.' } // Preserve the draft and offer a retry.
+  }
   onMount(() => {
+    loadPrices() // Show the cost before the visitor signs in.
     navigate() // Reflect the current hash immediately.
     api('me')
       .then((user) => {
@@ -132,7 +142,7 @@
       open('login') // Open the email-code dialog.
       return
     } // Checkout always requires a verified identity.
-    if (busy) return // Ignore duplicate clicks on the same form.
+    if (busy || totalCents === null) return // Submit only after the price is available.
     busy = true // Disable repeat submissions.
     orderError = '' // Freeze draft edits during submission.
     try {
@@ -141,12 +151,13 @@
         qty: row.qty,
         finish: row.finish,
       })) // Send IDs and choices only.
-      const order = await api('orders', { key: draft.key, items }) // Reuse this key when a response is lost.
+      const order = await api('orders', { key: draft.key, items, expected_total_cents: totalCents }) // Reuse this key when a response is lost.
       replace([]) // Clear the draft only after the server accepts the order.
       notice = 'Order ' + order.id + ' received.'
       location.hash = 'orders' // Clear only after durable acceptance.
     } catch (e) {
       orderError = e.message // Keep the entire draft on any failure.
+      if (e.status === 409) await loadPrices() // Show the revised quote for a fresh confirmation.
       if (e.status === 401) {
         email = null // Return the page to guest mode.
         open('login') // Open the email-code dialog.
@@ -159,6 +170,8 @@
 
 <!-- Track native hash navigation, including browser Back and Forward. -->
 <svelte:window on:hashchange={navigate} />
+<!-- The fixed artwork belongs to every page and stays clear of clicks and keyboard focus. -->
+<div class="site-backdrop" aria-hidden="true"><img class="orbit" src="/orbit.png" alt="" /></div>
 <!-- Keep branding, the two work areas and account access available on every page. -->
 <header>
   <div class="header-inner">
@@ -195,22 +208,14 @@
 <main>
   {#if accountError && !modal}<p class="error" role="alert">{accountError}</p>{/if}
   {#if page === 'workshop'}
-    <!-- The original glyph planet and drafting grid echo the reference artwork. -->
-    <section class="hero">
-      <div class="hero-grid" aria-hidden="true"></div>
-      <img class="orbit" src="/orbit.png" alt="" /><i class="mark nw"></i><i class="mark ne"></i><i
-        class="mark sw"
-      ></i><i class="mark se"></i>
-      <div class="hero-copy">
-        <div class="eyebrow"><span></span>Proxy print studio</div>
-        <h1>Proxy workshop<span>.</span></h1>
-        <p>Choose your cards and finish. Build your order<br class="wide" /> in sheets of nine.</p>
-      </div>
-    </section>
     <!-- Place the editable order next to search on desktop and below it on mobile. -->
     <div class="workspace">
       <Catalog pick={(card) => open('card', card)} openImport={() => open('import')} /><Queue
         items={draft.items}
+        {prices}
+        {totalCents}
+        {priceError}
+        {loadPrices}
         {email}
         {busy}
         {update}
@@ -242,16 +247,16 @@
           <details class="order-detail">
             <summary>
               <strong>{order.id}</strong><span>
-                {new Date(order.created * 1000).toLocaleDateString()} · {countCards(order.items)} cards
+                {new Date(order.created * 1000).toLocaleDateString()} · {countCards(order.items)} cards · {euros(order.total_cents)}
               </span>
             </summary>
             {#each order.items as row}<div class="history-row">
                 <div>
                   <strong>{row.card.name}</strong><small>
-                    {row.card.set} #{row.card.number} · {row.finish}
+                    {row.card.set} #{row.card.number} · {row.finish} · {euros(row.unit_cents)} each
                   </small>
                 </div>
-                <span>×{row.qty}</span>
+                <span>×{row.qty} · {euros(row.qty * row.unit_cents)}</span>
               </div>{/each}
           </details>
         {/each}

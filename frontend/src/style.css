@@ -217,51 +217,36 @@ nav a.active::after {
   text-decoration: underline; /* Set link or control decoration. */
 }
 
-/* Frame an original ASCII planet with a fine drafting grid and registration marks. */
-
-.hero {
-  position: relative; /* Choose how this element is positioned. */
-  isolation: isolate; /* Keep artwork behind the copy inside this section. */
-  overflow: hidden; /* Control content outside the bounds. */
-  display: flex; /* Choose the layout model. */
-  align-items: center; /* Align children across the layout axis. */
-  min-height: 236px; /* Reserve vertical space. */
-  margin: 28px 0 34px; /* Set the space around the element. */
-  border: 1px solid #373735; /* Define the edge of the surface. */
-  background: #141414; /* Paint the surface or texture. */
+/* Keep the drafting grid and Saturn in a single, page-wide background. */
+#app {
+  isolation: isolate; /* Keep the negative artwork layer above the body background. */
+  min-height: 100vh; /* Fill the viewport even when order history is empty. */
 }
 
-.hero-grid {
-  position: absolute; /* Choose how this element is positioned. */
-  inset: 0; /* Place the positioned element relative to its edges. */
-  z-index: -3; /* Order overlapping layers. */
-  background-image: linear-gradient(#ffffff08 1px, transparent 1px), linear-gradient(90deg,#ffffff08 1px,transparent 1px); /* Draw the horizontal and vertical grid. */
-  background-size: 33px 33px; /* Set the grid spacing. */
-  mask-image: linear-gradient(90deg,#0003,#000 60%); /* Fade the illustration or grid into the background. */
+.site-backdrop {
+  position: fixed; /* Keep the same scene behind the catalog and receipts while scrolling. */
+  inset: 0; /* Cover the full viewport, including the space below short pages. */
+  z-index: -1; /* Draw the artwork behind the interface. */
+  pointer-events: none; /* Let all taps and clicks reach the controls. */
+  overflow: hidden; /* Crop the rings at the viewport edge. */
+  background-color: var(--bg); /* Use the original charcoal palette. */
+  background-image: linear-gradient(#ffffff08 1px, transparent 1px), linear-gradient(90deg, #ffffff08 1px, transparent 1px); /* Draw both axes of the drafting grid. */
+  background-size: 33px 33px; /* Preserve the grid spacing from the original artwork. */
 }
 
-.hero-copy {
-  position: relative; /* Choose how this element is positioned. */
-  padding: 36px clamp(24px, 3.5vw, 54px); /* Set the space inside the element. */
+.orbit {
+  position: absolute; /* Anchor Saturn in the open space below the order panel. */
+  width: clamp(26rem, 47vw, 54rem); /* Scale the original artwork with the viewport. */
+  right: -3vw; /* Let the outer ring extend into the page margin. */
+  bottom: -1.5rem; /* Keep the planet near the lower edge. */
+  opacity: .80; /* Keep Saturn legible against the charcoal grid. */
+  animation: drift 12s ease-in-out infinite alternate; /* Retain the original gentle drift. */
 }
 
-.eyebrow, .meta {
-  font: .76rem var(--mono); /* Set the typeface and size together. */
-  text-transform: uppercase; /* Set label capitalization. */
-  letter-spacing: .095em; /* Adjust the tracking of the lettering. */
-}
-
-.eyebrow {
-  display: flex; /* Choose the layout model. */
-  align-items: center; /* Align children across the layout axis. */
-  gap: 11px; /* Space adjacent children. */
-  color: #fa8b66; /* Choose the foreground color. */
-}
-
-.eyebrow span {
-  width: 25px; /* Set the horizontal dimension. */
-  height: 7px; /* Set the vertical dimension. */
-  background: repeating-linear-gradient(117deg,var(--orange) 0 2px,transparent 2px 5px); /* Paint the surface or texture. */
+.meta {
+  font: .76rem var(--mono); /* Use the same catalog metadata typeface. */
+  text-transform: uppercase; /* Keep the short labels distinct from card names. */
+  letter-spacing: .095em; /* Space the metadata labels for legibility. */
 }
 
 h1 {
@@ -276,78 +261,16 @@ h1 span {
   color: var(--orange); /* Choose the foreground color. */
 }
 
-.hero h1 {
-  margin: 12px 0 13px; /* Set the space around the element. */
-}
-
-.hero p {
-  font-size: 1.04rem; /* Size text relative to browser settings. */
-  color: #b8b7b3; /* Choose the foreground color. */
-  line-height: 1.5; /* Set vertical spacing between text lines. */
-}
-
-.orbit {
-  pointer-events: none; /* Let pointers pass through decorative art. */
-  position: absolute; /* Choose how this element is positioned. */
-  z-index: -1; /* Order overlapping layers. */
-  width: 50%; /* Set the horizontal dimension. */
-  height: 116%; /* Set the vertical dimension. */
-  right: 1%; /* Place the element from the right edge. */
-  top: -8%; /* Place the element from the top edge. */
-  object-fit: contain; /* Fit the image into its available space. */
-  animation: drift 12s ease-in-out infinite alternate; /* Control the motion of this element. */
-}
-
 @keyframes drift {
   to {
     transform: translate(3px,-3px) rotate(1deg); /* Move, rotate or scale this element. */
   }
 }
 
-.mark {
-  position: absolute; /* Choose how this element is positioned. */
-  width: 11px; /* Set the horizontal dimension. */
-  height: 11px; /* Set the vertical dimension. */
-  color: #a6a59e; /* Choose the foreground color. */
-}
-
-.mark::before, .mark::after {
-  content: ''; /* Create the decorative pseudo-element. */
-  position: absolute; /* Choose how this element is positioned. */
-  background: currentColor; /* Paint the surface or texture. */
-}
-
-.mark::before {
-  left: 5px; /* Place the element from the left edge. */
-  width: 1px; /* Set the horizontal dimension. */
-  height: 11px; /* Set the vertical dimension. */
-}
-
-.mark::after {
-  top: 5px; /* Place the element from the top edge. */
-  width: 11px; /* Set the horizontal dimension. */
-  height: 1px; /* Set the vertical dimension. */
-}
-
-.nw, .sw {
-  left: 9px; /* Place the element from the left edge. */
-}
-
-.ne, .se {
-  right: 9px; /* Place the element from the right edge. */
-}
-
-.nw, .ne {
-  top: 9px; /* Place the element from the top edge. */
-}
-
-.sw, .se {
-  bottom: 9px; /* Place the element from the bottom edge. */
-}
-
 /* Allocate more width to card art and keep the sheet tracker visible during browsing. */
 
 .workspace {
+  padding-top: clamp(24px, 3vw, 48px); /* Start directly with the catalog below navigation. */
   display: grid; /* Choose the layout model. */
   grid-template-columns: minmax(0, 1fr) minmax(300px, 31%); /* Allocate space between grid columns. */
   align-items: start; /* Align children across the layout axis. */
@@ -659,6 +582,30 @@ em {
   margin-top: 5px; /* Leave space above. */
 }
 
+#catalog-title {
+  font-size: clamp(1.65rem, 2.4vw, 2.4rem); /* Use the catalog title as the main workshop heading. */
+  letter-spacing: -.045em; /* Match the other section headings. */
+}
+
+.finish-name small {
+  margin: 0; /* Align the unit price with the name of its finish. */
+  font-weight: 400; /* Keep unit rates secondary to the running total. */
+}
+
+.order-total {
+  display: flex; /* Pair the label and amount on one line. */
+  justify-content: space-between; /* Align the amount with the right edge of checkout. */
+  align-items: baseline; /* Keep the numerals and label on the same baseline. */
+  margin-top: 1.15rem; /* Separate pricing from the sheet counters. */
+  padding-top: .9rem; /* Give the total a little room beneath the divider. */
+  border-top: 1px solid var(--line); /* Mark the end of the sheet breakdown. */
+}
+
+.order-total strong {
+  font: 1.25rem var(--mono); /* Make the exact amount easy to scan. */
+  color: var(--ink); /* Keep strong contrast beside the orange checkout action. */
+}
+
 .checkout {
   width: 100%; /* Set the horizontal dimension. */
   margin-top: 10px; /* Leave space above. */
@@ -889,6 +836,14 @@ footer {
 }
 
 @media (max-width: 800px) {
+  .orbit {
+    width: min(78vw, 34rem); /* Keep the rings recognizable in the single-column layout. */
+    right: -7vw; /* Place the art toward the open side of the heading. */
+    top: 1rem; /* Keep some artwork visible near the catalog and history titles. */
+    bottom: auto; /* Release the desktop lower-edge anchor. */
+    opacity: .60; /* Preserve text contrast where the artwork meets the controls. */
+  }
+
   .header-inner {
     min-height: 64px; /* Reserve vertical space. */
     gap: 24px; /* Space adjacent children. */
@@ -901,17 +856,6 @@ footer {
   }
   .queue {
     position: static; /* Choose how this element is positioned. */
-  }
-  .hero {
-    min-height: 195px; /* Reserve vertical space. */
-    margin-block: 20px 24px; /* Separate this section vertically. */
-  }
-  .orbit {
-    width: 46%; /* Set the horizontal dimension. */
-    right: -2%; /* Place the element from the right edge. */
-  }
-  .hero-copy {
-    padding: 30px 24px; /* Set the space inside the element. */
   }
   .tiles {
     grid-template-columns: repeat(3,minmax(0,1fr)); /* Allocate space between grid columns. */
@@ -936,31 +880,7 @@ footer {
   nav a {
     min-height: 39px; /* Reserve vertical space. */
   }
-  .hero {
-    min-height: 184px; /* Reserve vertical space. */
-  }
-  .hero-copy {
-    padding: 23px 18px; /* Set the space inside the element. */
-  }
-  .hero h1 {
-    font-size: clamp(2.32rem,7.9vw,3.1rem); /* Size text relative to browser settings. */
-  }
-  .hero p {
-    max-width: 68%; /* Cap the horizontal measure. */
-    font-size: .91rem; /* Size text relative to browser settings. */
-  }
-  .wide {
-    display: none; /* Choose the layout model. */
-  }
-  .orbit {
-    height: 150px; /* Set the vertical dimension. */
-    width: 55%; /* Set the horizontal dimension. */
-    top: 25px; /* Place the element from the top edge. */
-    right: -13%; /* Place the element from the right edge. */
-    opacity: .63; /* Control the visibility of this layer. */
-    mask-image: linear-gradient(90deg, transparent, #000 30%); /* Fade the illustration or grid into the background. */
-  }
-  .eyebrow, .meta {
+  .meta {
     font-size: .71rem; /* Size text relative to browser settings. */
   }
   .tiles {
