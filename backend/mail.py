@@ -6,6 +6,8 @@ import os  # Read SMTP credentials only on the server.
 import smtplib  # Send email with the Python standard library.
 import ssl  # Verify the SMTP server's TLS certificate.
 import time  # Schedule delivery retries.
+from html import escape  # Keep receipt data safe in HTML text and link attributes.
+from string import Template  # Fill the email layout without adding a templating dependency.
 from email.message import EmailMessage  # Construct properly encoded plain-text messages.
 from threading import Event  # Wake the worker after checkout or during shutdown.
 from .pricing import euros  # Print saved amounts in EUR.
@@ -56,15 +58,25 @@ def send_code(email, code):
         email, "Your MTG Layer3Fun sign-in code", text, html=template.replace("{{code}}", code)
     )  # The only substitution is six server-generated digits.
 
+ORDER_EMAIL_HTML = Template((ROOT / "backend/order.html").read_text(encoding="utf-8"))
 
-def notify(order):
+def notify(order, *, customer=False):
     items = json.loads(order["items"])  # Use exactly the printings saved at checkout.
+    # Choose each destination independently so the customer's email has its own To header and link.
+    recipient = order["email"] if customer else os.environ["ORDER_EMAIL"]
+    heading = "Order confirmed" if customer else "New order"
+    intro = (
+        "We received your order. Your printings and prices are listed below."
+        if customer
+        else f"Ordered by {escape(order['email'])}."
+    )
     lines = [
-        f"Order {order['id']}",
+        f"{heading} · {order['id']}",
         f"Customer: {order['email']}",
         f"Order total: {euros(order['total_cents'])}",  # Use the saved receipt even if delivery is retried later.
         "",
     ]  # Identify the order and its owner.
+    sections = []  # Build an HTML row group per stock using the same loop as plain text.
     for finish in ("Non Foil", "Foil", "Surge Foil"):  # Group the print job by physical stock.
         group = [item for item in items if item["finish"] == finish]  # Keep only this finish.
         if group:
@@ -72,49 +84,120 @@ def notify(order):
             lines.append(
                 f"{finish} — {total} cards / {total // 9} sheet(s)"
             )  # Show how many sheets to prepare.
+            sheets = total // 9  # Each finish is already validated as whole sheets.
+            sections.append(
+                f'<tbody><tr><th colspan="2" scope="rowgroup" align="left" '
+                f'style="background:#303030;border-left:3px solid #f25623;padding:8px;color:#ffffff">'
+                f'{finish} <span style="font-weight:normal;color:#dedede">· {total} cards · '
+                f"{sheets} {'sheet' if sheets == 1 else 'sheets'}</span></th></tr>"
+            )
             for item in group:  # Include unambiguous printing identifiers and source links.
                 card = item["card"]
+                name = escape(
+                    card["name"]
+                )  # Card names can contain punctuation and HTML-significant characters.
+                if card["url"].startswith(("https://scryfall.com/", "https://www.scryfall.com/")):
+                    name = f'<a href="{escape(card["url"])}" style="color:#ffad90">{name}</a>'  # Link only to the printing provider.
+                unit = euros(item["unit_cents"])  # Read the unit price saved with this order.
+                subtotal = euros(
+                    item["qty"] * item["unit_cents"]
+                )  # Use the same amount in both email alternatives.
+                sections.append(
+                    f'<tr><td style="padding:9px 5px;border-bottom:1px solid #4d4d4d"><strong>{name}</strong><br>'
+                    f"<small>{escape(card['set'])} · #{escape(str(card['number']))}</small></td>"
+                    f'<td align="right" style="padding:9px 5px;border-bottom:1px solid #4d4d4d">'
+                    f"<strong>{subtotal}</strong><br><small>{item['qty']} × {unit}</small></td></tr>"
+                )
                 lines.extend(
                     [
                         f"  {item['qty']} × {card['name']} ({card['set']}) {card['number']}",
-                        f"  {euros(item['unit_cents'])} each · {euros(item['qty'] * item['unit_cents'])} for this line",
+                        f"  {unit} each · {subtotal} for this line",
                         f"  {card['url']}",
                     ]
                 )
-            lines.append("")  # Separate finishes in the email.
+            sections.append("</tbody>")  # Finish this stock group before the next one.
+            lines.append("")  # Separate finishes in the plain-text email.
+    count = sum(item["qty"] for item in items)  # Count physical copies across all stocks.
+    sheets = count // 9  # Each sheet can hold exactly nine copies of one finish.
+    origin = (
+        os.getenv("PUBLIC_ORIGIN", "").strip().rstrip("/")
+    )  # The app validates this HTTPS origin at startup.
+    action = ""  # The receipt also works when the shop has no configured public URL.
+    if origin.startswith("https://"):
+        url = origin + (
+            "/#orders" if customer else "/mtg-admin"
+        )  # Link to the appropriate authenticated view.
+        label = "View my orders" if customer else "Open order administration"
+        action = (
+            f'<tr><td style="padding:16px 28px;border-top:1px solid #4d4d4d"><a href="{escape(url)}" '
+            f'style="color:#ffad90;font-size:14px;font-weight:bold">{label}</a></td></tr>'
+        )
+        lines.append(f"{label}: {url}")  # Keep the plain-text alternative equally useful.
+    html = ORDER_EMAIL_HTML.substitute(
+        heading=heading,
+        intro=intro,
+        reference=escape(order["id"]),
+        total=euros(order["total_cents"]),
+        count=count,
+        sheet_count=f"{sheets} {'sheet' if sheets == 1 else 'sheets'}",
+        printings="".join(sections),
+        action=action,
+    )  # Fill the inline-styled receipt from the frozen snapshot.
+    subject = (
+        f"Your MTG Layer3Fun order {order['id']}" if customer else f"MTG Layer3Fun order {order['id']}"
+    )
+    suffix = "-buyer" if customer else ""  # Retry with the same Message-ID for this specific recipient.
     send(
-        os.environ["ORDER_EMAIL"],
-        f"MTG Layer3Fun order {order['id']}",
-        "\n".join(lines),
-        f"<{order['id']}@mtg-layer3fun.invalid>",
-    )  # Stable ID makes occasional duplicate email recognizable.
+        recipient, subject, "\n".join(lines), f"<{order['id']}{suffix}@mtg-layer3fun.invalid>", html=html
+    )
+
+
+def prepare_buyer_queue():
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")  # Apply the upgrade and backfill as one transaction.
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(orders)")}
+        if "buyer_notified" not in columns:
+            db.execute("ALTER TABLE orders ADD COLUMN buyer_notified INTEGER NOT NULL DEFAULT 0")
+            db.execute("ALTER TABLE orders ADD COLUMN buyer_retry_after INTEGER NOT NULL DEFAULT 0")
+            db.execute(
+                "UPDATE orders SET buyer_notified=1 WHERE notified=1"
+            )  # Skip receipts already processed before installation.
 
 
 def deliver_orders(stop):
-    while not stop.is_set():  # A single worker runs for the lifetime of the FastAPI process.
-        wake.clear()  # Reset before reading to avoid losing a concurrent checkout notification.
-        with database() as db:  # Release the connection before performing any network I/O.
-            pending = db.execute(
-                "SELECT * FROM orders WHERE notified=0 AND retry_after<=? ORDER BY created LIMIT 20",
-                (int(time.time()),),
-            ).fetchall()  # Process the oldest pending orders first.
-        for order in pending:
-            if stop.is_set():  # Leave unfinished orders in SQLite for the next startup.
-                return
-            try:
-                notify(order)  # SMTP acceptance is the point at which an email is marked sent.
-            except (OSError, ValueError, KeyError, smtplib.SMTPException) as exc:
-                logging.warning(
-                    "Order %s mail pending (%s), retrying in 60 seconds", order["id"], type(exc).__name__
-                )
-                with database() as db:
-                    db.execute(
-                        "UPDATE orders SET retry_after=? WHERE id=?", (int(time.time()) + 60, order["id"])
-                    )  # Back off this order.
-            else:
-                with database() as db:
-                    db.execute(
-                        "UPDATE orders SET notified=1 WHERE id=?", (order["id"],)
-                    )  # Remove accepted email from the queue.
-        if len(pending) < 20:  # Immediately drain a backlog, otherwise sleep until checkout or retry.
-            wake.wait(30)
+    prepare_buyer_queue()  # Checkout already defaults new orders into both delivery queues.
+    queues = (
+        ("owner", "notified", "retry_after"),
+        ("buyer", "buyer_notified", "buyer_retry_after"),
+    )  # These internal constants are the only identifiers interpolated into the SQL below.
+    while not stop.is_set():
+        wake.clear()  # A checkout after this point wakes the next polling interval.
+        backlog = False
+        for role, done, retry in queues:
+            with database() as db:
+                pending = db.execute(
+                    f"SELECT * FROM orders WHERE {done}=0 AND {retry}<=? ORDER BY created LIMIT 20",
+                    (int(time.time()),),
+                ).fetchall()  # Release SQLite before opening an SMTP connection.
+            backlog = backlog or len(pending) == 20
+            for order in pending:
+                if stop.is_set():
+                    return
+                try:
+                    notify(order, customer=role == "buyer")  # Each role receives a separate SMTP message.
+                except (OSError, ValueError, KeyError, smtplib.SMTPException) as exc:
+                    logging.warning(
+                        "Order %s %s mail pending (%s)", order["id"], role, type(exc).__name__
+                    )
+                    with database() as db:
+                        db.execute(
+                            f"UPDATE orders SET {retry}=? WHERE id=?",
+                            (int(time.time()) + 60, order["id"]),
+                        )
+                else:
+                    with database() as db:
+                        db.execute(
+                            f"UPDATE orders SET {done}=1 WHERE id=?", (order["id"],)
+                        )  # Retry only unfinished deliveries.
+        if not backlog:
+            wake.wait(30)  # Retry due mail or wake immediately when checkout creates another order.
