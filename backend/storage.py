@@ -45,6 +45,14 @@ def initialize():
             CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY, email TEXT, request_key TEXT, created INTEGER,
                 items TEXT, total_cents INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'Received', notified INTEGER DEFAULT 0, retry_after INTEGER DEFAULT 0, UNIQUE(email, request_key));
             CREATE INDEX IF NOT EXISTS orders_email_created ON orders(email,created);
+            -- Pending status emails. The increasing ID also supplies a stable Message-ID across retries.
+            CREATE TABLE IF NOT EXISTS status_mail (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, order_id TEXT NOT NULL,
+                previous TEXT NOT NULL, status TEXT NOT NULL, changed_at INTEGER NOT NULL,
+                retry_after INTEGER NOT NULL DEFAULT 0
+            );
+            -- Find the earliest unsent update for each order.
+            CREATE INDEX IF NOT EXISTS status_mail_order ON status_mail(order_id, id);
         """)
         db.execute("BEGIN IMMEDIATE")  # Migrate the schema and all legacy receipts together.
         columns = {

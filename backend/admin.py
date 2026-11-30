@@ -15,6 +15,7 @@ from fastapi import (
     Response,
 )  # Protect every order-management route.
 from pydantic import BaseModel, SecretStr  # Redact the token in the model's string representation.
+from . import mail  # Wake the existing delivery worker after a status change commits.
 from .security import rate_limit  # Limit token guesses by the verified client address.
 from .storage import database  # Store revoked/active sessions and durable order statuses.
 
@@ -116,9 +117,16 @@ def change_status(order_id: str, change: ChangeStatus):
         row = db.execute("SELECT status FROM orders WHERE id=?", (order_id,)).fetchone()
         if not row:
             raise HTTPException(404, "Order not found.")
-        if row["status"] not in {change.previous, change.status}:
+        if row["status"] == change.status:
+            return {"status": change.status}  # A repeated save or retry creates no new notification.
+        if row["status"] != change.previous:
             raise HTTPException(409, "This order changed elsewhere. Refresh the orders and try again.")
         db.execute(
             "UPDATE orders SET status=? WHERE id=?", (change.status, order_id)
         )  # Preserve the immutable pricing snapshot.
+        db.execute(
+            "INSERT INTO status_mail(order_id, previous, status, changed_at) VALUES(?,?,?,?)",
+            (order_id, row["status"], change.status, int(time.time())),
+        )  # The outgoing update and status change either both commit or both roll back.
+    mail.wake.set()  # Notify the worker only after the update is visible in SQLite.
     return {"status": change.status}  # Confirm the stored value before updating the UI.

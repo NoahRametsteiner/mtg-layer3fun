@@ -6,6 +6,10 @@ import os  # Read SMTP credentials only on the server.
 import smtplib  # Send email with the Python standard library.
 import ssl  # Verify the SMTP server's TLS certificate.
 import time  # Schedule delivery retries.
+from datetime import (
+    datetime,
+    timezone,
+)  # Label email timestamps explicitly for buyers in different time zones.
 from html import escape  # Keep receipt data safe in HTML text and link attributes.
 from string import Template  # Fill the email layout without adding a templating dependency.
 from email.message import EmailMessage  # Construct properly encoded plain-text messages.
@@ -58,7 +62,10 @@ def send_code(email, code):
         email, "Your MTG Layer3Fun sign-in code", text, html=template.replace("{{code}}", code)
     )  # The only substitution is six server-generated digits.
 
+
+# Load the owner and buyer receipt layout from the file next to otp.html.
 ORDER_EMAIL_HTML = Template((ROOT / "backend/order.html").read_text(encoding="utf-8"))
+
 
 def notify(order, *, customer=False):
     items = json.loads(order["items"])  # Use exactly the printings saved at checkout.
@@ -152,6 +159,86 @@ def notify(order, *, customer=False):
     )
 
 
+STATUS_EMAIL_HTML = Template((ROOT / "backend/status_update.html").read_text(encoding="utf-8"))
+
+
+def send_status_update(event):
+    reference = event["order_id"]  # Use the same reference the buyer sees in My orders.
+    before, after = (
+        event["previous"],
+        event["status"],
+    )  # Render this transition, even if another change is already queued.
+    total = euros(event["total_cents"])  # Use the original order amount stored at checkout.
+    ordered = datetime.fromtimestamp(event["created"], timezone.utc).strftime("%d %b %Y, %H:%M UTC")
+    updated = datetime.fromtimestamp(event["changed_at"], timezone.utc).strftime("%d %b %Y, %H:%M UTC")
+    text = [
+        f"Order {reference}",
+        f"Status: {before} → {after}",
+        f"Order total: {total}",
+        f"Ordered: {ordered}",
+        f"Updated: {updated}",
+    ]  # Use only summary fields in both alternatives.
+    origin = (
+        os.getenv("PUBLIC_ORIGIN", "").strip().rstrip("/")
+    )  # PUBLIC_ORIGIN is validated at application startup.
+    action = ""
+    if origin.startswith("https://"):
+        url = origin + "/#orders"  # The buyer signs in to open their own receipt.
+        text.append(f"View my orders: {url}")
+        action = (
+            f'<tr><td style="padding:16px 28px;border-top:1px solid #4d4d4d">'
+            f'<a href="{escape(url)}" style="color:#ffad90;font-weight:bold">View my orders</a></td></tr>'
+        )
+    html = STATUS_EMAIL_HTML.substitute(
+        reference=escape(reference),
+        previous=escape(before),
+        status=escape(after),
+        total=total,
+        ordered=ordered,
+        updated=updated,
+        action=action,
+    )
+    send(
+        event["email"],
+        f"MTG Layer3Fun · {reference} · {after}",
+        "\n".join(text),
+        f"<{reference}-status-{event['id']}@mtg-layer3fun.invalid>",
+        html=html,
+    )  # Retries reuse this message identifier.
+
+
+def deliver_status_updates(stop):
+    with database() as db:
+        pending = (
+            db.execute(
+                """SELECT s.id, s.order_id, s.previous, s.status, s.changed_at, o.created, o.email, o.total_cents
+               FROM status_mail AS s JOIN orders AS o ON o.id=s.order_id
+               WHERE s.retry_after<=? AND o.buyer_notified=1
+                 AND NOT EXISTS (SELECT 1 FROM status_mail AS earlier WHERE earlier.order_id=s.order_id AND earlier.id<s.id)
+               ORDER BY s.id LIMIT 20""",
+                (int(time.time()),),
+            ).fetchall()
+        )  # Send after the initial receipt and in order for each buyer's order. No deck data is selected.
+    for event in pending:
+        if stop.is_set():
+            break  # Leave unsent changes on disk through shutdown.
+        try:
+            send_status_update(event)  # Release all database locks before connecting to SMTP.
+        except (OSError, ValueError, KeyError, smtplib.SMTPException) as exc:
+            logging.warning("Order %s status mail pending (%s)", event["order_id"], type(exc).__name__)
+            with database() as db:
+                db.execute(
+                    "UPDATE status_mail SET retry_after=? WHERE id=?",
+                    (int(time.time()) + 60, event["id"]),
+                )
+        else:
+            with database() as db:
+                db.execute(
+                    "DELETE FROM status_mail WHERE id=?", (event["id"],)
+                )  # Acknowledge acceptance before advancing this order.
+    return bool(pending)  # Check immediately for subsequent transitions that became eligible.
+
+
 def prepare_buyer_queue():
     with database() as db:
         db.execute("BEGIN IMMEDIATE")  # Apply the upgrade and backfill as one transaction.
@@ -199,5 +286,8 @@ def deliver_orders(stop):
                         db.execute(
                             f"UPDATE orders SET {done}=1 WHERE id=?", (order["id"],)
                         )  # Retry only unfinished deliveries.
-        if not backlog:
+        had_updates = deliver_status_updates(
+            stop
+        )  # Check status changes even while new receipts are queued.
+        if not backlog and not had_updates:
             wake.wait(30)  # Retry due mail or wake immediately when checkout creates another order.
