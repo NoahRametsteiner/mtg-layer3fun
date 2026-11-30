@@ -1,0 +1,119 @@
+[
+  {
+    "id": "46ca0b66-a000-4483-b916-f5b89e710244",
+    "name": "Sol Ring",
+    "set": "CMM",
+    "number": "410",
+    "set_name": "Commander Masters",
+    "art": "/art/46ca0b66-a000-4483-b916-f5b89e710244.webp",
+    "faces": [
+      "https://cards.scryfall.io/normal/front/4/6/46ca0b66-a000-4483-b916-f5b89e710244.jpg?1783915591"
+    ],
+    "artist": "Mike Bierek",
+    "url": "https://scryfall.com/card/cmm/410/sol-ring?utm_source=api"
+  },
+  {
+    "id": "1920dae4-fb92-4f19-ae4b-eb3276b8dac7",
+    "name": "Counterspell",
+    "set": "MH2",
+    "number": "267",
+    "set_name": "Modern Horizons 2",
+    "art": "/art/1920dae4-fb92-4f19-ae4b-eb3276b8dac7.webp",
+    "faces": [
+      "https://cards.scryfall.io/normal/front/1/9/1920dae4-fb92-4f19-ae4b-eb3276b8dac7.jpg?1783926788"
+    ],
+    "artist": "Zack Stella",
+    "url": "https://scryfall.com/card/mh2/267/counterspell?utm_source=api"
+  },
+  {
+    "id": "ae5f9fb1-5a55-4db3-98a1-2628e3598c18",
+    "name": "Lightning Bolt",
+    "set": "CLB",
+    "number": "187",
+    "set_name": "Commander Legends: Battle for Baldur's Gate",
+    "art": "/art/ae5f9fb1-5a55-4db3-98a1-2628e3598c18.webp",
+    "faces": [
+      "https://cards.scryfall.io/normal/front/a/e/ae5f9fb1-5a55-4db3-98a1-2628e3598c18.jpg?1783922736"
+    ],
+    "artist": "Irina Nordsol",
+    "url": "https://scryfall.com/card/clb/187/lightning-bolt?utm_source=api"
+  },
+  {
+    "id": "42ecba4b-9624-428f-a8af-dd88139ab13c",
+    "name": "Swords to Plowshares",
+    "set": "CMM",
+    "number": "841",
+    "set_name": "Commander Masters",
+    "art": "/art/42ecba4b-9624-428f-a8af-dd88139ab13c.webp",
+    "faces": [
+      "https://cards.scryfall.io/normal/front/4/2/42ecba4b-9624-428f-a8af-dd88139ab13c.jpg?1783915443"
+    ],
+    "artist": "Sam Wolfe Connelly",
+    "url": "https://scryfall.com/card/cmm/841/swords-to-plowshares?utm_source=api"
+  },
+  {
+    "id": "90a4396a-0f22-482b-ad1d-4d9b68a1ed96",
+    "name": "Birds of Paradise",
+    "set": "RAV",
+    "number": "153",
+    "set_name": "Ravnica: City of Guilds",
+    "art": "/art/90a4396a-0f22-482b-ad1d-4d9b68a1ed96.webp",
+    "faces": [
+      "https://cards.scryfall.io/normal/front/9/0/90a4396a-0f22-482b-ad1d-4d9b68a1ed96.jpg?1783943642"
+    ],
+    "artist": "Marcelo Vignali",
+    "url": "https://scryfall.com/card/rav/153/birds-of-paradise?utm_source=api"
+  },
+  {
+    "id": "84128e98-87d6-4c2f-909b-9435a7833e63",
+    "name": "Arcane Signet",
+    "set": "ELD",
+    "number": "331",
+    "set_name": "Throne of Eldraine",
+    "art": "/art/84128e98-87d6-4c2f-909b-9435a7833e63.webp",
+    "faces": [
+      "https://cards.scryfall.io/normal/front/8/4/84128e98-87d6-4c2f-909b-9435a7833e63.jpg?1783932545"
+    ],
+    "artist": "Dan Murayama Scott",
+    "url": "https://scryfall.com/card/eld/331/arcane-signet?utm_source=api"
+  },
+  {
+    "id": "3bdbc231-5316-4abd-9d8d-d87cff2c9847",
+    "name": "Demonic Tutor",
+    "set": "UMA",
+    "number": "93",
+    "set_name": "Ultimate Masters",
+    "art": "/art/3bdbc231-5316-4abd-9d8d-d87cff2c9847.webp",
+    "faces": [
+      "https://cards.scryfall.io/normal/front/3/b/3bdbc231-5316-4abd-9d8d-d87cff2c9847.jpg?1783933824"
+    ],
+    "artist": "Zack Stella",
+    "url": "https://scryfall.com/card/uma/93/demonic-tutor?utm_source=api"
+  },
+  {
+    "id": "14019383-0327-404b-ab4d-c65c3fa8c50d",
+    "name": "Command Tower",
+    "set": "CMM",
+    "number": "420",
+    "set_name": "Commander Masters",
+    "art": "/art/14019383-0327-404b-ab4d-c65c3fa8c50d.webp",
+    "faces": [
+      "https://cards.scryfall.io/normal/front/1/4/14019383-0327-404b-ab4d-c65c3fa8c50d.jpg?1783915587"
+    ],
+    "artist": "Ryan Yee",
+    "url": "https://scryfall.com/card/cmm/420/command-tower?utm_source=api"
+  },
+  {
+    "id": "3394cefd-a3c6-4917-8f46-234e441ecfb6",
+    "name": "Rhystic Study",
+    "set": "PCY",
+    "number": "45",
+    "set_name": "Prophecy",
+    "art": "/art/3394cefd-a3c6-4917-8f46-234e441ecfb6.webp",
+    "faces": [
+      "https://cards.scryfall.io/normal/front/3/3/3394cefd-a3c6-4917-8f46-234e441ecfb6.jpg?1783945789"
+    ],
+    "artist": "Terese Nielsen",
+    "url": "https://scryfall.com/card/pcy/45/rhystic-study?utm_source=api"
+  }
+]

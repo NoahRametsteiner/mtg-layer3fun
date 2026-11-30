@@ -1,0 +1,1005 @@
+/* Use the reference palette throughout. Tints provide contrast between adjacent panels. */
+
+:root {
+  --bg: #171717; /* Page background. */
+  --panel: #1c1c1c; /* Raised panel background. */
+  --line: #383838; /* Shared divider color. */
+  --muted: #aaa9a6; /* Secondary text. */
+  --ink: #dedede; /* Default foreground. */
+  --orange: #f25623; /* Primary actions and accents. */
+  --gray: #4d4d4d; /* Medium-gray borders. */
+  --mono: 'IBM Plex Mono', monospace; /* Typeface for print references and counts. */
+  color-scheme: dark; /* Use matching native form controls. */
+  font: 100% 'Instrument Sans Variable', Arial, sans-serif; /* Set the typeface and size together. */
+  color: var(--ink); /* Choose the foreground color. */
+  background: var(--bg); /* Paint the surface or texture. */
+}
+
+/* Keep padding inside measured widths and remove the default outer margin. */
+
+* {
+  box-sizing: border-box; /* Include borders and padding in the measured size. */
+}
+
+body {
+  margin: 0; /* Set the space around the element. */
+  min-width: 300px; /* Limit how narrow the element can become. */
+}
+
+button, input, select, textarea {
+  font: inherit; /* Set the typeface and size together. */
+  color: inherit; /* Choose the foreground color. */
+}
+
+/* Give every action the same motion timing and a visible keyboard focus state. */
+
+button, a {
+  -webkit-tap-highlight-color: transparent; /* Suppress the default mobile tap overlay. */
+}
+
+button {
+  cursor: pointer; /* Indicate how the control can be used. */
+}
+
+button, a, input, textarea, select {
+  transition: background-color .17s, border-color .17s, color .17s, transform .17s; /* Smooth changes between interaction states. */
+}
+
+button:disabled {
+  cursor: default; /* Indicate how the control can be used. */
+  opacity: .56; /* Control the visibility of this layer. */
+}
+
+:focus-visible {
+  outline: 2px solid var(--orange); /* Define the keyboard focus ring. */
+  outline-offset: 4px; /* Separate the focus ring from the border. */
+}
+
+a {
+  color: inherit; /* Choose the foreground color. */
+}
+
+h1, h2, h3, p {
+  margin: 0; /* Set the space around the element. */
+}
+
+h1, h2, h3, strong {
+  font-weight: 600; /* Set the weight of the lettering. */
+}
+
+svg {
+  flex: none; /* Control how the item grows or shrinks. */
+}
+
+small {
+  display: block; /* Choose the layout model. */
+  line-height: 1.55; /* Set vertical spacing between text lines. */
+  font-size: .8rem; /* Size text relative to browser settings. */
+  color: var(--muted); /* Choose the foreground color. */
+}
+
+/* Align the site header, main content and footer to the same edges. */
+
+header {
+  border-bottom: 1px solid var(--line); /* Draw the lower divider. */
+  background: #181818; /* Paint the surface or texture. */
+}
+
+.header-inner, main, footer {
+  max-width: 1536px; /* Cap the horizontal measure. */
+  margin: auto; /* Set the space around the element. */
+  padding-inline: clamp(20px, 4.65vw, 76px); /* Set left and right insets. */
+}
+
+.header-inner {
+  display: flex; /* Choose the layout model. */
+  align-items: center; /* Align children across the layout axis. */
+  gap: clamp(18px, 4.9vw, 78px); /* Space adjacent children. */
+  min-height: 76px; /* Reserve vertical space. */
+}
+
+.brand {
+  display: inline-flex; /* Choose the layout model. */
+  align-items: center; /* Align children across the layout axis. */
+  gap: 11px; /* Space adjacent children. */
+  color: #f2f1ed; /* Choose the foreground color. */
+  font-size: 1.28rem; /* Size text relative to browser settings. */
+  font-weight: 580; /* Set the weight of the lettering. */
+  letter-spacing: -.06em; /* Adjust the tracking of the lettering. */
+  white-space: nowrap; /* Control line wrapping. */
+  text-decoration: none; /* Set link or control decoration. */
+}
+
+.brand b {
+  font-weight: 750; /* Set the weight of the lettering. */
+}
+
+.brand-icon {
+  display: grid; /* Choose the layout model. */
+  place-items: center; /* Align grid content on both axes. */
+  color: var(--orange); /* Choose the foreground color. */
+}
+
+.brand-icon svg {
+  stroke-width: 2.1; /* Set the icon line weight. */
+}
+
+nav {
+  display: flex; /* Choose the layout model. */
+  align-self: stretch; /* Align this item in its parent. */
+  gap: 28px; /* Space adjacent children. */
+}
+
+nav a {
+  display: flex; /* Choose the layout model. */
+  align-items: center; /* Align children across the layout axis. */
+  gap: 8px; /* Space adjacent children. */
+  position: relative; /* Choose how this element is positioned. */
+  text-decoration: none; /* Set link or control decoration. */
+  font-size: .91rem; /* Size text relative to browser settings. */
+  color: var(--muted); /* Choose the foreground color. */
+  font-weight: 550; /* Set the weight of the lettering. */
+}
+
+nav a.active, nav a:hover {
+  color: #f1f0ec; /* Choose the foreground color. */
+}
+
+nav a.active::after {
+  content: ''; /* Create the decorative pseudo-element. */
+  position: absolute; /* Choose how this element is positioned. */
+  inset: auto 0 -1px; /* Place the positioned element relative to its edges. */
+  height: 2px; /* Set the vertical dimension. */
+  background: var(--orange); /* Paint the surface or texture. */
+}
+
+.account {
+  margin-left: auto; /* Set spacing on the left. */
+}
+
+/* Use a small family of reusable buttons across the workshop. */
+
+.secondary, .primary, .checkout, .search-submit, .textbtn, .iconbtn {
+  display: inline-flex; /* Choose the layout model. */
+  align-items: center; /* Align children across the layout axis. */
+  justify-content: center; /* Distribute children along the main axis. */
+  gap: 8px; /* Space adjacent children. */
+  font-weight: 600; /* Set the weight of the lettering. */
+}
+
+.secondary {
+  border: 1px solid #484848; /* Define the edge of the surface. */
+  border-radius: 5px; /* Round the corners. */
+  background: #222; /* Paint the surface or texture. */
+  padding: 9px 13px; /* Set the space inside the element. */
+  font-size: .86rem; /* Size text relative to browser settings. */
+  line-height: 1.2; /* Set vertical spacing between text lines. */
+}
+
+.secondary:hover, .iconbtn:hover {
+  border-color: #7b7b7b; /* Choose the outline color. */
+  background: #2a2a2a; /* Paint the surface or texture. */
+}
+
+.primary, .checkout, .search-submit {
+  border: 1px solid var(--orange); /* Define the edge of the surface. */
+  background: var(--orange); /* Paint the surface or texture. */
+  color: #171717; /* Choose the foreground color. */
+  border-radius: 4px; /* Round the corners. */
+  text-decoration: none; /* Set link or control decoration. */
+}
+
+.primary, .checkout {
+  min-height: 43px; /* Reserve vertical space. */
+  padding: 10px 17px; /* Set the space inside the element. */
+}
+
+.primary:hover:not(:disabled), .checkout:hover:not(:disabled), .search-submit:hover:not(:disabled) {
+  background: #ff7446; /* Paint the surface or texture. */
+}
+
+.iconbtn, .textbtn {
+  background: transparent; /* Paint the surface or texture. */
+  color: var(--ink); /* Choose the foreground color. */
+  border: 0; /* Define the edge of the surface. */
+  padding: 5px; /* Set the space inside the element. */
+}
+
+.iconbtn {
+  width: 30px; /* Set the horizontal dimension. */
+  height: 30px; /* Set the vertical dimension. */
+  border-radius: 4px; /* Round the corners. */
+}
+
+.textbtn {
+  color: #f88965; /* Choose the foreground color. */
+  font-size: .87rem; /* Size text relative to browser settings. */
+  text-decoration: underline; /* Set link or control decoration. */
+}
+
+/* Frame an original ASCII planet with a fine drafting grid and registration marks. */
+
+.hero {
+  position: relative; /* Choose how this element is positioned. */
+  isolation: isolate; /* Keep artwork behind the copy inside this section. */
+  overflow: hidden; /* Control content outside the bounds. */
+  display: flex; /* Choose the layout model. */
+  align-items: center; /* Align children across the layout axis. */
+  min-height: 236px; /* Reserve vertical space. */
+  margin: 28px 0 34px; /* Set the space around the element. */
+  border: 1px solid #373735; /* Define the edge of the surface. */
+  background: #141414; /* Paint the surface or texture. */
+}
+
+.hero-grid {
+  position: absolute; /* Choose how this element is positioned. */
+  inset: 0; /* Place the positioned element relative to its edges. */
+  z-index: -3; /* Order overlapping layers. */
+  background-image: linear-gradient(#ffffff08 1px, transparent 1px), linear-gradient(90deg,#ffffff08 1px,transparent 1px); /* Draw the horizontal and vertical grid. */
+  background-size: 33px 33px; /* Set the grid spacing. */
+  mask-image: linear-gradient(90deg,#0003,#000 60%); /* Fade the illustration or grid into the background. */
+}
+
+.hero-copy {
+  position: relative; /* Choose how this element is positioned. */
+  padding: 36px clamp(24px, 3.5vw, 54px); /* Set the space inside the element. */
+}
+
+.eyebrow, .meta {
+  font: .76rem var(--mono); /* Set the typeface and size together. */
+  text-transform: uppercase; /* Set label capitalization. */
+  letter-spacing: .095em; /* Adjust the tracking of the lettering. */
+}
+
+.eyebrow {
+  display: flex; /* Choose the layout model. */
+  align-items: center; /* Align children across the layout axis. */
+  gap: 11px; /* Space adjacent children. */
+  color: #fa8b66; /* Choose the foreground color. */
+}
+
+.eyebrow span {
+  width: 25px; /* Set the horizontal dimension. */
+  height: 7px; /* Set the vertical dimension. */
+  background: repeating-linear-gradient(117deg,var(--orange) 0 2px,transparent 2px 5px); /* Paint the surface or texture. */
+}
+
+h1 {
+  color: #eeede9; /* Choose the foreground color. */
+  letter-spacing: -.073em; /* Adjust the tracking of the lettering. */
+  line-height: 1.02; /* Set vertical spacing between text lines. */
+  font-size: clamp(3rem, 5.05vw, 5.2rem); /* Size text relative to browser settings. */
+  font-weight: 630; /* Set the weight of the lettering. */
+}
+
+h1 span {
+  color: var(--orange); /* Choose the foreground color. */
+}
+
+.hero h1 {
+  margin: 12px 0 13px; /* Set the space around the element. */
+}
+
+.hero p {
+  font-size: 1.04rem; /* Size text relative to browser settings. */
+  color: #b8b7b3; /* Choose the foreground color. */
+  line-height: 1.5; /* Set vertical spacing between text lines. */
+}
+
+.orbit {
+  pointer-events: none; /* Let pointers pass through decorative art. */
+  position: absolute; /* Choose how this element is positioned. */
+  z-index: -1; /* Order overlapping layers. */
+  width: 50%; /* Set the horizontal dimension. */
+  height: 116%; /* Set the vertical dimension. */
+  right: 1%; /* Place the element from the right edge. */
+  top: -8%; /* Place the element from the top edge. */
+  object-fit: contain; /* Fit the image into its available space. */
+  animation: drift 12s ease-in-out infinite alternate; /* Control the motion of this element. */
+}
+
+@keyframes drift {
+  to {
+    transform: translate(3px,-3px) rotate(1deg); /* Move, rotate or scale this element. */
+  }
+}
+
+.mark {
+  position: absolute; /* Choose how this element is positioned. */
+  width: 11px; /* Set the horizontal dimension. */
+  height: 11px; /* Set the vertical dimension. */
+  color: #a6a59e; /* Choose the foreground color. */
+}
+
+.mark::before, .mark::after {
+  content: ''; /* Create the decorative pseudo-element. */
+  position: absolute; /* Choose how this element is positioned. */
+  background: currentColor; /* Paint the surface or texture. */
+}
+
+.mark::before {
+  left: 5px; /* Place the element from the left edge. */
+  width: 1px; /* Set the horizontal dimension. */
+  height: 11px; /* Set the vertical dimension. */
+}
+
+.mark::after {
+  top: 5px; /* Place the element from the top edge. */
+  width: 11px; /* Set the horizontal dimension. */
+  height: 1px; /* Set the vertical dimension. */
+}
+
+.nw, .sw {
+  left: 9px; /* Place the element from the left edge. */
+}
+
+.ne, .se {
+  right: 9px; /* Place the element from the right edge. */
+}
+
+.nw, .ne {
+  top: 9px; /* Place the element from the top edge. */
+}
+
+.sw, .se {
+  bottom: 9px; /* Place the element from the bottom edge. */
+}
+
+/* Allocate more width to card art and keep the sheet tracker visible during browsing. */
+
+.workspace {
+  display: grid; /* Choose the layout model. */
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 31%); /* Allocate space between grid columns. */
+  align-items: start; /* Align children across the layout axis. */
+  gap: clamp(22px, 2.25vw, 36px); /* Space adjacent children. */
+}
+
+.section-head, .between, .result-head, .progress-title {
+  display: flex; /* Choose the layout model. */
+  align-items: center; /* Align children across the layout axis. */
+  justify-content: space-between; /* Distribute children along the main axis. */
+  gap: 10px; /* Space adjacent children. */
+}
+
+h2 {
+  color: #ecebe7; /* Choose the foreground color. */
+  font-size: 1.5rem; /* Size text relative to browser settings. */
+  letter-spacing: -.045em; /* Adjust the tracking of the lettering. */
+  line-height: 1.2; /* Set vertical spacing between text lines. */
+}
+
+.section-head h2 {
+  display: flex; /* Choose the layout model. */
+  align-items: center; /* Align children across the layout axis. */
+  gap: 9px; /* Space adjacent children. */
+}
+
+.search {
+  display: flex; /* Choose the layout model. */
+  align-items: center; /* Align children across the layout axis. */
+  gap: 12px; /* Space adjacent children. */
+  margin: 18px 0 20px; /* Set the space around the element. */
+  padding: 6px 6px 6px 14px; /* Set the space inside the element. */
+  border: 1px solid #404040; /* Define the edge of the surface. */
+  border-radius: 5px; /* Round the corners. */
+  background: #202020; /* Paint the surface or texture. */
+  color: #aeadab; /* Choose the foreground color. */
+}
+
+.search:focus-within {
+  border-color: var(--orange); /* Choose the outline color. */
+}
+
+.search input {
+  min-width: 0; /* Limit how narrow the element can become. */
+  flex: 1; /* Control how the item grows or shrinks. */
+  outline: none; /* Define the keyboard focus ring. */
+  border: 0; /* Define the edge of the surface. */
+  background: none; /* Paint the surface or texture. */
+  font-size: .95rem; /* Size text relative to browser settings. */
+}
+
+input::placeholder, textarea::placeholder {
+  color: #a3a29f; /* Choose the foreground color. */
+}
+
+.search-submit {
+  padding: 8px 17px; /* Set the space inside the element. */
+  font-size: .86rem; /* Size text relative to browser settings. */
+}
+
+.result-head {
+  margin-bottom: 14px; /* Leave space below. */
+}
+
+.meta {
+  color: #bfbdba; /* Choose the foreground color. */
+}
+
+.mono, .source, .counter {
+  font-family: var(--mono); /* Choose the text family. */
+}
+
+.source {
+  font-size: .75rem; /* Size text relative to browser settings. */
+  color: var(--muted); /* Choose the foreground color. */
+}
+
+/* Crop catalog art consistently and reveal the full card in the printing dialog. */
+
+.tiles {
+  display: grid; /* Choose the layout model. */
+  grid-template-columns: repeat(3,minmax(0,1fr)); /* Allocate space between grid columns. */
+  gap: 13px; /* Space adjacent children. */
+}
+
+.tile {
+  display: block; /* Choose the layout model. */
+  padding: 0; /* Set the space inside the element. */
+  overflow: hidden; /* Control content outside the bounds. */
+  text-align: left; /* Align text within its box. */
+  background: #212121; /* Paint the surface or texture. */
+  border: 1px solid #373737; /* Define the edge of the surface. */
+  border-radius: 6px; /* Round the corners. */
+}
+
+.tile:hover {
+  border-color: #a65a41; /* Choose the outline color. */
+  transform: translateY(-2px); /* Move, rotate or scale this element. */
+}
+
+.tile-art {
+  aspect-ratio: 1.75; /* Keep a consistent shape across screen sizes. */
+  background: #252525; /* Paint the surface or texture. */
+  overflow: hidden; /* Control content outside the bounds. */
+}
+
+.tile-art img {
+  width: 100%; /* Set the horizontal dimension. */
+  height: 100%; /* Set the vertical dimension. */
+  object-fit: cover; /* Fit the image into its available space. */
+  transition: transform .35s ease; /* Smooth changes between interaction states. */
+}
+
+.tile:hover img {
+  transform: scale(1.035); /* Move, rotate or scale this element. */
+}
+
+.tile-foot {
+  display: flex; /* Choose the layout model. */
+  align-items: center; /* Align children across the layout axis. */
+  justify-content: space-between; /* Distribute children along the main axis. */
+  padding: 12px; /* Set the space inside the element. */
+  gap: 5px; /* Space adjacent children. */
+  min-height: 70px; /* Reserve vertical space. */
+}
+
+.tile h3 {
+  line-height: 1.18; /* Set vertical spacing between text lines. */
+  font-size: 1rem; /* Size text relative to browser settings. */
+  letter-spacing: -.025em; /* Adjust the tracking of the lettering. */
+}
+
+.tile small {
+  margin-top: 4px; /* Leave space above. */
+  font-size: .75rem; /* Size text relative to browser settings. */
+}
+
+.tile small span {
+  color: #73736f; /* Choose the foreground color. */
+}
+
+.tile-add {
+  display: grid; /* Choose the layout model. */
+  place-items: center; /* Align grid content on both axes. */
+  flex: none; /* Control how the item grows or shrinks. */
+  width: 25px; /* Set the horizontal dimension. */
+  height: 25px; /* Set the vertical dimension. */
+  background: #282828; /* Paint the surface or texture. */
+  border: 1px solid #444; /* Define the edge of the surface. */
+  border-radius: 4px; /* Round the corners. */
+  color: #c1c1bc; /* Choose the foreground color. */
+}
+
+.tile:hover .tile-add {
+  color: var(--orange); /* Choose the foreground color. */
+  border-color: var(--orange); /* Choose the outline color. */
+}
+
+.more {
+  margin: 18px auto; /* Set the space around the element. */
+  display: flex; /* Choose the layout model. */
+}
+
+/* Draw the order as a print worksheet with one nine-slot strip per finish. */
+
+.queue {
+  border: 1px solid #3e3e3e; /* Define the edge of the surface. */
+  background: var(--panel); /* Paint the surface or texture. */
+  padding: 22px; /* Set the space inside the element. */
+  border-radius: 6px; /* Round the corners. */
+  position: sticky; /* Choose how this element is positioned. */
+  top: 16px; /* Place the element from the top edge. */
+}
+
+.queue h2 {
+  font-size: 1.33rem; /* Size text relative to browser settings. */
+}
+
+.queue h2 svg {
+  color: var(--orange); /* Choose the foreground color. */
+}
+
+.counter {
+  color: #cac9c4; /* Choose the foreground color. */
+  font-size: .74rem; /* Size text relative to browser settings. */
+  border: 1px solid #444; /* Define the edge of the surface. */
+  background: #292929; /* Paint the surface or texture. */
+  padding: 4px 8px; /* Set the space inside the element. */
+  border-radius: 4px; /* Round the corners. */
+  white-space: nowrap; /* Control line wrapping. */
+}
+
+.empty-order {
+  display: flex; /* Choose the layout model. */
+  flex-direction: column; /* Arrange children along this axis. */
+  align-items: center; /* Align children across the layout axis. */
+  justify-content: center; /* Distribute children along the main axis. */
+  gap: 5px; /* Space adjacent children. */
+  margin: 20px 0; /* Set the space around the element. */
+  padding: 18px 6px 15px; /* Set the space inside the element. */
+  border: 1px dashed #414140; /* Define the edge of the surface. */
+  background: #191919; /* Paint the surface or texture. */
+  border-radius: 4px; /* Round the corners. */
+  text-align: center; /* Align text within its box. */
+}
+
+.empty-order strong {
+  font-size: .92rem; /* Size text relative to browser settings. */
+}
+
+.empty-sheets {
+  position: relative; /* Choose how this element is positioned. */
+  width: 40px; /* Set the horizontal dimension. */
+  height: 36px; /* Set the vertical dimension. */
+  margin-bottom: 5px; /* Leave space below. */
+}
+
+.empty-sheets i, .empty-sheets b {
+  width: 24px; /* Set the horizontal dimension. */
+  height: 30px; /* Set the vertical dimension. */
+  border: 1px solid #696966; /* Define the edge of the surface. */
+  border-radius: 2px; /* Round the corners. */
+  background: #20201f; /* Paint the surface or texture. */
+  position: absolute; /* Choose how this element is positioned. */
+  top: 0; /* Place the element from the top edge. */
+  left: 6px; /* Place the element from the left edge. */
+  transform: rotate(-17deg); /* Move, rotate or scale this element. */
+}
+
+.empty-sheets i:nth-child(2) {
+  left: 10px; /* Place the element from the left edge. */
+  top: 1px; /* Place the element from the top edge. */
+  transform: rotate(-4deg); /* Move, rotate or scale this element. */
+}
+
+.empty-sheets b {
+  display: grid; /* Choose the layout model. */
+  place-items: center; /* Align grid content on both axes. */
+  top: 3px; /* Place the element from the top edge. */
+  left: 13px; /* Place the element from the left edge. */
+  transform: rotate(10deg); /* Move, rotate or scale this element. */
+  font: 1.05rem var(--mono); /* Set the typeface and size together. */
+  color: var(--orange); /* Choose the foreground color. */
+}
+
+.progress-title {
+  margin-bottom: 18px; /* Leave space below. */
+}
+
+.finish-row {
+  margin: 15px 0; /* Set the space around the element. */
+}
+
+.finish-name {
+  display: flex; /* Choose the layout model. */
+  align-items: center; /* Align children across the layout axis. */
+  gap: 8px; /* Space adjacent children. */
+  font-size: .88rem; /* Size text relative to browser settings. */
+  font-weight: 560; /* Set the weight of the lettering. */
+}
+
+.finish-row .mono {
+  font-size: .75rem; /* Size text relative to browser settings. */
+}
+
+em {
+  font-style: normal; /* Set the text slant. */
+  color: var(--muted); /* Choose the foreground color. */
+}
+
+.swatch {
+  width: 12px; /* Set the horizontal dimension. */
+  height: 12px; /* Set the vertical dimension. */
+  border: 1px solid #aaa; /* Define the edge of the surface. */
+  border-radius: 2px; /* Round the corners. */
+}
+
+.f0 {
+  background: #575756; /* Paint the surface or texture. */
+}
+
+.f1 {
+  background: linear-gradient(130deg,#494949 5%,#d6d6cc 39%,#747474 65%,#313131); /* Paint the surface or texture. */
+}
+
+.f2 {
+  background: repeating-linear-gradient(125deg,#676765 0 2px,#c9c8c1 2px 3px,#353535 3px 5px); /* Paint the surface or texture. */
+}
+
+.segments {
+  display: grid; /* Choose the layout model. */
+  grid-template-columns: repeat(9,1fr); /* Allocate space between grid columns. */
+  gap: 4px; /* Space adjacent children. */
+  margin-top: 8px; /* Leave space above. */
+}
+
+.segments i {
+  height: 5px; /* Set the vertical dimension. */
+  background: #393939; /* Paint the surface or texture. */
+  border-radius: 1px; /* Round the corners. */
+  transition: background .2s; /* Smooth changes between interaction states. */
+}
+
+.segments .filled {
+  background: var(--orange); /* Paint the surface or texture. */
+}
+
+.finish-row small {
+  margin-top: 5px; /* Leave space above. */
+}
+
+.checkout {
+  width: 100%; /* Set the horizontal dimension. */
+  margin-top: 10px; /* Leave space above. */
+}
+
+.queue-lines {
+  margin: 14px 0; /* Set the space around the element. */
+  max-height: 255px; /* Cap the vertical dimension. */
+  overflow-y: auto; /* Allow tall content to scroll. */
+}
+
+.queue-line {
+  border-bottom: 1px solid var(--line); /* Draw the lower divider. */
+  padding: 10px 0; /* Set the space inside the element. */
+  font-size: .93rem; /* Size text relative to browser settings. */
+}
+
+.line-actions {
+  display: flex; /* Choose the layout model. */
+  align-items: center; /* Align children across the layout axis. */
+  justify-content: space-between; /* Distribute children along the main axis. */
+  margin-top: 5px; /* Leave space above. */
+}
+
+.line-actions label {
+  display: flex; /* Choose the layout model. */
+  align-items: center; /* Align children across the layout axis. */
+  gap: 6px; /* Space adjacent children. */
+  font-size: .8rem; /* Size text relative to browser settings. */
+}
+
+.line-actions input {
+  padding: 4px; /* Set the space inside the element. */
+  width: 60px; /* Set the horizontal dimension. */
+}
+
+/* Let the native dialog provide focus trapping and animate its entrance. */
+
+dialog {
+  border: 1px solid #51514e; /* Define the edge of the surface. */
+  background: #202020; /* Paint the surface or texture. */
+  color: var(--ink); /* Choose the foreground color. */
+  border-radius: 8px; /* Round the corners. */
+  padding: 24px; /* Set the space inside the element. */
+  width: min(520px,calc(100% - 32px)); /* Set the horizontal dimension. */
+  max-height: 90dvh; /* Cap the vertical dimension. */
+  box-shadow: 0 24px 90px #0008; /* Separate the overlay from its background. */
+}
+
+dialog[open], .toast {
+  animation: appear .19s ease-out; /* Control the motion of this element. */
+}
+
+@keyframes appear {
+  from {
+    opacity: 0; /* Control the visibility of this layer. */
+    transform: translateY(6px); /* Move, rotate or scale this element. */
+  }
+}
+
+dialog::backdrop {
+  background: #000b; /* Paint the surface or texture. */
+}
+
+.dialog-head {
+  display: flex; /* Choose the layout model. */
+  align-items: start; /* Align children across the layout axis. */
+  justify-content: space-between; /* Distribute children along the main axis. */
+  gap: 12px; /* Space adjacent children. */
+  margin-bottom: 18px; /* Leave space below. */
+}
+
+.form {
+  display: grid; /* Choose the layout model. */
+  gap: 15px; /* Space adjacent children. */
+}
+
+.form p, .history p {
+  color: #cbc9c3; /* Choose the foreground color. */
+  line-height: 1.5; /* Set vertical spacing between text lines. */
+}
+
+.form label {
+  display: grid; /* Choose the layout model. */
+  gap: 6px; /* Space adjacent children. */
+  font-size: .88rem; /* Size text relative to browser settings. */
+}
+
+.form input, select, textarea, .line-actions input {
+  background: #171717; /* Paint the surface or texture. */
+  color: var(--ink); /* Choose the foreground color. */
+  border: 1px solid #505050; /* Define the edge of the surface. */
+  border-radius: 4px; /* Round the corners. */
+}
+
+.form input, select, textarea {
+  padding: 10px 12px; /* Set the space inside the element. */
+  width: 100%; /* Set the horizontal dimension. */
+  font-size: 1rem; /* Size text relative to browser settings. */
+}
+
+textarea {
+  resize: vertical; /* Allow the visitor to resize the text field. */
+  font-family: var(--mono); /* Choose the text family. */
+  font-size: .85rem; /* Size text relative to browser settings. */
+  line-height: 1.5; /* Set vertical spacing between text lines. */
+}
+
+.picker {
+  display: grid; /* Choose the layout model. */
+  grid-template-columns: 1fr 1fr; /* Allocate space between grid columns. */
+  align-items: start; /* Align children across the layout axis. */
+  gap: 20px; /* Space adjacent children. */
+}
+
+.card-preview img {
+  display: block; /* Choose the layout model. */
+  width: 100%; /* Set the horizontal dimension. */
+  border-radius: 5%; /* Round the corners. */
+}
+
+.card-preview button {
+  width: 100%; /* Set the horizontal dimension. */
+  margin-top: 6px; /* Leave space above. */
+}
+
+.error {
+  padding: 10px 12px; /* Set the space inside the element. */
+  color: #ffa07e !important; /* Choose the foreground color. */
+  background: #35251e; /* Paint the surface or texture. */
+  border-left: 2px solid var(--orange); /* Mark message severity at the left edge. */
+  line-height: 1.45; /* Set vertical spacing between text lines. */
+}
+
+.toast {
+  position: fixed; /* Choose how this element is positioned. */
+  inset: auto 18px 18px auto; /* Place the positioned element relative to its edges. */
+  display: flex; /* Choose the layout model. */
+  align-items: center; /* Align children across the layout axis. */
+  gap: 8px; /* Space adjacent children. */
+  z-index: 2; /* Order overlapping layers. */
+  max-width: calc(100% - 36px); /* Cap the horizontal measure. */
+  padding: 7px 10px 7px 14px; /* Set the space inside the element. */
+  background: #292724; /* Paint the surface or texture. */
+  box-shadow: 0 5px 24px #0006; /* Separate the overlay from its background. */
+  border: 1px solid #78513f; /* Define the edge of the surface. */
+  border-radius: 5px; /* Round the corners. */
+  font-size: .9rem; /* Size text relative to browser settings. */
+}
+
+.toast > svg {
+  color: var(--orange); /* Choose the foreground color. */
+}
+
+/* Display expandable order receipts with accessible native disclosure controls. */
+
+.history {
+  padding: 44px 0; /* Set the space inside the element. */
+  min-height: 58vh; /* Reserve vertical space. */
+}
+
+.history h1 {
+  font-size: clamp(3rem,5vw,4.5rem); /* Size text relative to browser settings. */
+  margin-bottom: 24px; /* Leave space below. */
+}
+
+.history-empty {
+  border: 1px dashed var(--gray); /* Define the edge of the surface. */
+  display: grid; /* Choose the layout model. */
+  justify-items: center; /* Position each item within its grid cell. */
+  text-align: center; /* Align text within its box. */
+  gap: 16px; /* Space adjacent children. */
+  padding: 48px 16px; /* Set the space inside the element. */
+}
+
+.history-empty svg {
+  color: var(--orange); /* Choose the foreground color. */
+}
+
+.order-detail {
+  padding: 15px; /* Set the space inside the element. */
+  border: 1px solid var(--line); /* Define the edge of the surface. */
+  border-radius: 4px; /* Round the corners. */
+  margin: 10px 0; /* Set the space around the element. */
+  background: var(--panel); /* Paint the surface or texture. */
+}
+
+.order-detail summary {
+  cursor: pointer; /* Indicate how the control can be used. */
+  padding: 4px; /* Set the space inside the element. */
+}
+
+.order-detail summary span {
+  margin-left: 12px; /* Set spacing on the left. */
+  color: var(--muted); /* Choose the foreground color. */
+  font-size: .85rem; /* Size text relative to browser settings. */
+}
+
+.history-row {
+  display: flex; /* Choose the layout model. */
+  justify-content: space-between; /* Distribute children along the main axis. */
+  gap: 10px; /* Space adjacent children. */
+  border-top: 1px solid var(--line); /* Separate this section from the content above. */
+  padding: 10px 0; /* Set the space inside the element. */
+  margin-top: 8px; /* Leave space above. */
+}
+
+footer {
+  display: flex; /* Choose the layout model. */
+  justify-content: space-between; /* Distribute children along the main axis. */
+  gap: 18px; /* Space adjacent children. */
+  margin-top: 44px; /* Leave space above. */
+  padding-block: 22px; /* Set top and bottom insets. */
+  border-top: 1px solid var(--line); /* Separate this section from the content above. */
+  color: var(--muted); /* Choose the foreground color. */
+  font-size: .78rem; /* Size text relative to browser settings. */
+}
+
+/* Reflow the catalog, worksheet and navigation for smaller screens. */
+
+@media (max-width: 1050px) {
+  .tiles {
+    grid-template-columns: repeat(2,minmax(0,1fr)); /* Allocate space between grid columns. */
+  }
+  .queue {
+    padding: 17px; /* Set the space inside the element. */
+  }
+}
+
+@media (max-width: 800px) {
+  .header-inner {
+    min-height: 64px; /* Reserve vertical space. */
+    gap: 24px; /* Space adjacent children. */
+  }
+  nav {
+    gap: 16px; /* Space adjacent children. */
+  }
+  .workspace {
+    grid-template-columns: 1fr; /* Allocate space between grid columns. */
+  }
+  .queue {
+    position: static; /* Choose how this element is positioned. */
+  }
+  .hero {
+    min-height: 195px; /* Reserve vertical space. */
+    margin-block: 20px 24px; /* Separate this section vertically. */
+  }
+  .orbit {
+    width: 46%; /* Set the horizontal dimension. */
+    right: -2%; /* Place the element from the right edge. */
+  }
+  .hero-copy {
+    padding: 30px 24px; /* Set the space inside the element. */
+  }
+  .tiles {
+    grid-template-columns: repeat(3,minmax(0,1fr)); /* Allocate space between grid columns. */
+  }
+}
+
+@media (max-width: 620px) {
+  .header-inner {
+    flex-wrap: wrap; /* Allow navigation to move to a new row. */
+    gap: 0; /* Space adjacent children. */
+    padding-top: 13px; /* Inset the content from the top. */
+  }
+  .brand {
+    font-size: 1.17rem; /* Size text relative to browser settings. */
+  }
+  nav {
+    order: 1; /* Set the visual order in the wrapping header. */
+    width: 100%; /* Set the horizontal dimension. */
+    margin-top: 8px; /* Leave space above. */
+    gap: 22px; /* Space adjacent children. */
+  }
+  nav a {
+    min-height: 39px; /* Reserve vertical space. */
+  }
+  .hero {
+    min-height: 184px; /* Reserve vertical space. */
+  }
+  .hero-copy {
+    padding: 23px 18px; /* Set the space inside the element. */
+  }
+  .hero h1 {
+    font-size: clamp(2.32rem,7.9vw,3.1rem); /* Size text relative to browser settings. */
+  }
+  .hero p {
+    max-width: 68%; /* Cap the horizontal measure. */
+    font-size: .91rem; /* Size text relative to browser settings. */
+  }
+  .wide {
+    display: none; /* Choose the layout model. */
+  }
+  .orbit {
+    height: 150px; /* Set the vertical dimension. */
+    width: 55%; /* Set the horizontal dimension. */
+    top: 25px; /* Place the element from the top edge. */
+    right: -13%; /* Place the element from the right edge. */
+    opacity: .63; /* Control the visibility of this layer. */
+    mask-image: linear-gradient(90deg, transparent, #000 30%); /* Fade the illustration or grid into the background. */
+  }
+  .eyebrow, .meta {
+    font-size: .71rem; /* Size text relative to browser settings. */
+  }
+  .tiles {
+    grid-template-columns: repeat(2,minmax(0,1fr)); /* Allocate space between grid columns. */
+    gap: 10px; /* Space adjacent children. */
+  }
+  .tile-foot {
+    padding: 9px; /* Set the space inside the element. */
+  }
+  .tile h3 {
+    font-size: .9rem; /* Size text relative to browser settings. */
+  }
+  .tile-add {
+    width: 20px; /* Set the horizontal dimension. */
+    height: 20px; /* Set the vertical dimension. */
+  }
+  .search {
+    gap: 7px; /* Space adjacent children. */
+  }
+  .search input {
+    font-size: .88rem; /* Size text relative to browser settings. */
+  }
+  .search-submit {
+    padding: 8px 10px; /* Set the space inside the element. */
+  }
+  .picker {
+    grid-template-columns: .85fr 1fr; /* Allocate space between grid columns. */
+    gap: 13px; /* Space adjacent children. */
+  }
+  footer {
+    flex-direction: column; /* Arrange children along this axis. */
+  }
+}
+
+/* Respect visitors who prefer a stationary interface. */
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important; /* Control the motion of this element. */
+    transition: none !important; /* Smooth changes between interaction states. */
+  }
+}

@@ -1,0 +1,188 @@
+"""Run with python -m unittest discover -s tests after installing httpx for the test client."""
+
+import json  # Load the same reference printings as the running app.
+import os  # Point the app at a temporary database.
+import re  # Read the six-digit code from a captured email.
+import tempfile  # Isolate all test data from real orders.
+import time  # Wait briefly for the asynchronous mail worker.
+import unittest  # Use the standard library's test runner.
+from pathlib import Path  # Locate temporary and bundled files.
+from unittest.mock import patch  # Substitute captured mail and deterministic remote card lookups.
+from uuid import uuid4  # Generate independent checkout attempts.
+from fastapi.testclient import TestClient  # Exercise the actual HTTP endpoints and cookies.
+from backend import catalog, mail  # Inspect deck parsing and wake the delivery worker.
+from backend.main import app  # Run the application with its real startup/shutdown hooks.
+from backend.storage import ROOT, database  # Inspect durable state after requests complete.
+
+
+class WorkshopTest(unittest.TestCase):
+    def test_order_lifecycle(self):
+        messages = []  # Capture outgoing emails without any production credentials.
+        unavailable = True  # Simulate an SMTP interruption immediately after checkout.
+
+        def send(to, subject, body, message_id=None):
+            if message_id and unavailable:  # Only order mail fails during the temporary outage.
+                raise OSError("test SMTP interruption")
+            messages.append((to, subject, body))  # Preserve delivered codes and fulfillment details.
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.dict(
+                os.environ, {"DB_PATH": str(Path(tmp) / "test.db"), "ORDER_EMAIL": "owner@example.com"}
+            ),
+            patch.object(mail, "send", send),
+        ):
+            with TestClient(app, base_url="https://shop.local") as client:
+                cards = client.get("/api/featured").json()  # Use real, cached Scryfall printings.
+                a, b = [card["id"] for card in cards[:2]]  # Mix two different cards on one sheet.
+                foils = [{"id": a, "finish": "Foil", "qty": 4}, {"id": b, "finish": "Foil", "qty": 5}]
+                order = {"key": str(uuid4()), "items": foils}  # Reuse this key to test a lost response.
+                self.assertEqual(
+                    client.post("/api/orders", json=order).status_code, 401
+                )  # Anonymous checkout fails.
+                self.assertEqual(
+                    client.get("/api/orders").status_code, 401
+                )  # Anonymous histories stay private.
+
+                def sign_in(email):
+                    address = {"email": email}  # A single normalized address identifies the account.
+                    self.assertEqual(
+                        client.post("/api/auth/code", json=address).status_code, 202
+                    )  # Deliver a code.
+                    self.assertEqual(
+                        client.post("/api/auth/code", json=address).status_code, 429
+                    )  # Enforce resend cooldown.
+                    body = {
+                        **address,
+                        "code": re.search(r"\b\d{6}\b", messages[-1][2])[0],
+                    }  # Read what the user received.
+                    response = client.post(
+                        "/api/auth/verify", json=body
+                    )  # Verify through the same route as Svelte.
+                    self.assertEqual(response.status_code, 200)  # Verification establishes a session.
+                    self.assertIn(
+                        "HttpOnly", response.headers["set-cookie"]
+                    )  # Hide the session from browser JS.
+                    self.assertIn(
+                        "Secure", response.headers["set-cookie"]
+                    )  # Production cookies require HTTPS.
+                    self.assertEqual(
+                        client.post("/api/auth/verify", json=body).status_code, 400
+                    )  # Codes cannot be replayed.
+
+                sign_in("Friend@example.com")  # Place the first friend's order.
+                invalid = [{**foils[0], "finish": "Foil"}, {**foils[1], "finish": "Surge Foil"}]
+                self.assertEqual(
+                    client.post("/api/orders", json={**order, "items": invalid}).status_code, 422
+                )  # 4+5 across finishes cannot share a sheet.
+                self.assertEqual(
+                    client.post("/api/orders", json={**order, "items": []}).status_code, 422
+                )  # Empty orders fail.
+                order["items"] = foils + [
+                    {"id": a, "finish": "Non Foil", "qty": 18},
+                    {"id": b, "finish": "Surge Foil", "qty": 9},
+                ]  # Four sheets across three finishes.
+                receipt = client.post(
+                    "/api/orders", json=order
+                ).json()  # The order survives the SMTP outage.
+                self.assertIn("id", receipt)  # A successful checkout returns its reference.
+                self.assertEqual(
+                    client.post("/api/orders", json=order).json(), receipt
+                )  # Retry returns the same order.
+                history = client.get("/api/orders").json()  # Read this user's saved order.
+                self.assertEqual(len(history), 1)  # Double submission creates only one record.
+                self.assertEqual(
+                    history[0]["items"][1]["card"]["id"], b
+                )  # Exact printing survives checkout.
+                for _ in range(100):  # Wait for the simulated failure to be persisted.
+                    with database() as db:
+                        if db.execute("SELECT retry_after FROM orders").fetchone()[0]:
+                            break
+                    time.sleep(0.02)
+                with database() as db:
+                    self.assertGreater(
+                        db.execute("SELECT retry_after FROM orders").fetchone()[0], 0
+                    )  # Failure is queued for retry.
+                    db.execute("UPDATE orders SET retry_after=0")  # Advance the retry for a fast test.
+                unavailable = False
+                mail.wake.set()  # Restore SMTP and ask the worker to drain the outbox.
+                for _ in range(100):
+                    if any(to == "owner@example.com" for to, _, _ in messages):
+                        break  # Wait for successful delivery.
+                    time.sleep(0.02)
+                sent = [body for to, _, body in messages if to == "owner@example.com"]
+                self.assertEqual(len(sent), 1)  # One accepted owner notification for the saved order.
+                self.assertTrue(
+                    all(
+                        word in sent[0]
+                        for word in (
+                            "friend@example.com",
+                            "Foil",
+                            "18 cards",
+                            "Sol Ring",
+                            "https://scryfall.com/",
+                        )
+                    )
+                )  # Include fulfillment details.
+                client.post("/api/auth/logout", json={})  # Revoke the first session.
+                sign_in("other@example.com")  # Sign in from the same browser as another user.
+                self.assertEqual(
+                    client.get("/api/orders").json(), []
+                )  # Orders are scoped to the verified address.
+                client.post(
+                    "/api/auth/code", json={"email": "third@example.com"}
+                )  # Exercise attempt limits on a fresh inbox.
+                actual = re.search(r"\b\d{6}\b", messages[-1][2])[
+                    0
+                ]  # Keep the correct code for the last attempt.
+                bad = "111111" if actual != "111111" else "222222"  # Choose a guaranteed incorrect code.
+                for _ in range(5):
+                    client.post(
+                        "/api/auth/verify", json={"email": "third@example.com", "code": bad}
+                    )  # Exhaust the guess budget.
+                self.assertEqual(
+                    client.post(
+                        "/api/auth/verify", json={"email": "third@example.com", "code": actual}
+                    ).status_code,
+                    400,
+                )  # A locked code stays invalid.
+
+    def test_moxfield_export(self):
+        rows = catalog.identifiers(
+            "Commander\n1 Sol Ring (CMM) 410 *F*\n\n5x Island\n"
+        )  # Read a representative Moxfield export.
+        self.assertEqual(
+            rows, [(1, {"set": "cmm", "collector_number": "410"}), (5, {"name": "Island"})]
+        )  # Preserve exact print and count.
+        cards = json.loads(
+            (ROOT / "backend/featured.json").read_text()
+        )  # Use artifacts that ship with the app.
+        self.assertEqual(len(cards), 9)  # All featured cards should resolve on first load.
+        for card in cards:
+            self.assertTrue(
+                (ROOT / "frontend/public" / card["art"].lstrip("/")).is_file()
+            )  # Each featured printing has local art.
+
+    def test_public_deck_boards(self):
+        # Model the v3 public-deck response without requiring someone's approved Moxfield identity.
+        main = {"quantity": 4, "card": {"scryfall_id": "46ca0b66-a000-4483-b916-f5b89e710244"}}
+        commander = {"quantity": 1, "card": {"scryfall_id": "1920dae4-fb92-4f19-ae4b-eb3276b8dac7"}}
+        boards = {
+            "commanders": {"cards": {"c": commander}},
+            "mainboard": {"cards": {"m": main}},
+            "sideboard": {"cards": {"s": main}},
+        }
+        with (
+            patch.dict(os.environ, {"MOXFIELD_USER_AGENT": "test-agent"}),
+            patch.object(catalog, "fetch", return_value={"boards": boards}) as fetch,
+        ):
+            rows = catalog.public_deck(
+                "https://moxfield.com/decks/PublicDeck123"
+            )  # Read the deck through the URL parser.
+        self.assertEqual(
+            rows,
+            [(1, {"id": commander["card"]["scryfall_id"]}), (4, {"id": main["card"]["scryfall_id"]})],
+        )  # Preserve printings and leave out the sideboard.
+        fetch.assert_called_once_with(
+            "https://api2.moxfield.com/v3/decks/all/PublicDeck123", agent="test-agent"
+        )  # Use the configured provider identity.

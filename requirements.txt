@@ -1,0 +1,6 @@
+# Python API and request validation.
+fastapi==0.141.1
+# Pydantic EmailStr address validation.
+email-validator==2.3.0
+# ASGI web server for the single-process workshop.
+uvicorn==0.52.1

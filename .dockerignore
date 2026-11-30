@@ -1,0 +1,9 @@
+# Never send private credentials or local order data to the builder.
+.env
+data/
+*.sqlite3*
+# Docker builds its own production assets and dependencies.
+frontend/node_modules/
+frontend/dist/
+**/__pycache__/
+.git/
