@@ -161,6 +161,7 @@ def verify(body: Verification, response: Response, request: Request):
         )
         if valid:
             db.execute("DELETE FROM codes WHERE email=?", (email,))  # Make this code single-use.
+            db.execute("INSERT OR IGNORE INTO verified_users(email) VALUES(?)", (email,))  # Count repeat sign-ins only once.
             token = secrets.token_urlsafe(32)  # Give the browser an opaque 256-bit session token.
             db.execute(
                 "INSERT INTO sessions VALUES (?, ?, ?)",

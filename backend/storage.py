@@ -55,6 +55,12 @@ def initialize():
             CREATE INDEX IF NOT EXISTS status_mail_order ON status_mail(order_id, id);
         """)
         db.execute("BEGIN IMMEDIATE")  # Migrate the schema and all legacy receipts together.
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='verified_users' AND type='table'").fetchone():
+            db.execute("CREATE TABLE verified_users(email TEXT PRIMARY KEY NOT NULL)")  # One row per verified address.
+            db.execute("""
+                INSERT INTO verified_users(email)
+                SELECT email FROM sessions UNION SELECT email FROM orders
+            """)  # Only these two historical sources prove that the email code was verified.
         columns = {
             row["name"] for row in db.execute("PRAGMA table_info(orders)")
         }  # Identify the original schema.

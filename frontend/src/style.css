@@ -933,3 +933,18 @@ footer {
 .admin-status select { font-size: .92rem; min-width: 9rem; }
 .admin-order summary { overflow-wrap: anywhere; }
 .order-status { color: var(--ink); font-weight: 600; } /* Show the latest saved status on customer receipts. */
+
+/* Use the workshop palette for a compact, responsive admin overview. */
+.overview { background: var(--panel); border: 1px solid var(--line); }
+.overview dl, .overview dd, .overview h3 { margin: 0; } /* Reset list spacing inside the panel. */
+.overview-totals, .overview-breakdowns { display: grid; gap: 1px; background: var(--line); }
+.overview-totals { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.overview-breakdowns { grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); border-top: 1px solid var(--line); }
+.overview-totals > div, .overview-breakdowns > div { background: var(--panel); padding: 1rem 1.15rem; }
+.overview dt, .overview small { color: var(--muted); } /* Let the counts stand out from their labels. */
+.overview-totals dd { margin-top: .35rem; font: 1.6rem var(--mono); overflow-wrap: anywhere; }
+.overview-totals dd small { display: block; font: .8rem/1.5 'Instrument Sans Variable', sans-serif; }
+.overview h3 { font-size: 1rem; }
+.overview-breakdowns dl { margin-top: .7rem; }
+.overview-breakdowns dl > div { display: flex; justify-content: space-between; gap: 1rem; padding-block: .2rem; }
+.overview-breakdowns dd { font-family: var(--mono); } /* Align sheet and order counts down each column. */

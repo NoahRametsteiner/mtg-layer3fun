@@ -1,9 +1,11 @@
 """Token-based administrator sessions and order status management."""
 
 import hmac  # Compare secrets in constant time and bind sessions to the configured token.
+import json  # Read the saved production quantities for open print jobs.
 import os  # Read the secret only on the server.
 import secrets  # Create independent, opaque browser session identifiers.
 import time  # Enforce an absolute session lifetime.
+from collections import Counter  # Combine legacy printings of one finish within a single order.
 from typing import Literal, get_args  # Use one definition for validation and the UI options.
 from fastapi import (
     APIRouter,
@@ -15,6 +17,7 @@ from fastapi import (
 )  # Protect every order-management route.
 from pydantic import BaseModel, SecretStr  # Redact the token in the model's string representation.
 from . import mail  # Wake the existing delivery worker after a status change commits.
+from .pricing import DEFAULT_SHEET_CENTS, sheet_count  # Use the same finishes and sheet capacity as checkout.
 from .security import rate_limit  # Limit token guesses by the verified client address.
 from .storage import database, unpack_receipt  # Store revoked/active sessions and durable order statuses.
 
@@ -88,16 +91,51 @@ def logout(response: Response, digest=Depends(require_admin)):
     return {"signed_out": True}
 
 
+def workshop_overview(db):
+    status_counts = dict.fromkeys(get_args(Status), 0)  # Keep empty queues visible.
+    for row in db.execute("SELECT status, COUNT(*) AS quantity FROM orders GROUP BY status"):
+        status_counts[row["status"]] = row["quantity"]  # Count across every page of orders.
+
+    totals = db.execute("""
+        SELECT COUNT(DISTINCT email) AS buyers,
+               COALESCE(SUM(CASE WHEN status != 'Cancelled' THEN total_cents ELSE 0 END), 0) AS value_cents
+        FROM orders
+    """).fetchone()  # Use frozen totals because current sheet prices may have changed.
+    verified = db.execute("SELECT COUNT(*) FROM verified_users").fetchone()[0]  # Includes users who never ordered.
+    sheets = dict.fromkeys(DEFAULT_SHEET_CENTS, 0)  # Count only stock still in the print queue.
+    for row in db.execute("""
+        SELECT sheet_charges, CASE WHEN sheet_charges IS NULL THEN items END AS legacy_items
+        FROM orders WHERE status IN ('Received', 'Printing')
+    """):
+        if row["sheet_charges"] is not None:
+            for finish, charge in json.loads(row["sheet_charges"]).items():
+                sheets[finish] += charge["sheets"]  # Use the exact sheet count saved for this order.
+        else:
+            copies = Counter()  # Older receipts stored card quantities without sheet counts.
+            for item in json.loads(row["legacy_items"]):
+                copies[item["finish"]] += item["qty"]  # Printings can share a sheet within the same order.
+            for finish, quantity in copies.items():
+                sheets[finish] += sheet_count(quantity)
+
+    return {
+        "verified_users": verified, "buyers": totals["buyers"], "orders": sum(status_counts.values()),
+        "order_value_cents": totals["value_cents"], "by_status": status_counts, "sheets_to_print": sheets,
+    }
+
+
 @router.get("/orders", dependencies=[Depends(require_admin)])
 def orders(page: int = Query(1, ge=1, le=10_000_000)):
     size = 25  # Browse all orders without loading every receipt on each visit.
     with database() as db:
+        db.execute("BEGIN")  # Read the visible orders and workshop totals from the same SQLite snapshot.
+        overview = workshop_overview(db)
         rows = db.execute(
             """SELECT id,email,created,items,total_cents,sheet_charges,status FROM orders
                             ORDER BY created DESC,rowid DESC LIMIT ? OFFSET ?""",
             (size + 1, (page - 1) * size),
         ).fetchall()
     return {
+        "overview": overview,  # Only an authenticated administrator receives these aggregates.
         "orders": [unpack_receipt(row) for row in rows[:size]],
         "more": len(rows) > size,
         "statuses": get_args(Status),

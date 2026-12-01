@@ -14,6 +14,7 @@
   let orders = [],
     statuses = [],
     choices = {} // Store the visible page and unsaved status selections.
+  let overview = null // Keep workshop-wide counts separate from the current page.
   let page = 1,
     more = false // Fetch older orders in groups of 25.
   const https = location.protocol === 'https:' // Keep the master credential off an unencrypted connection.
@@ -21,20 +22,28 @@
   function clearOrders() {
     signedIn = false // Require a fresh server session before showing any records.
     orders = []
+    overview = null // Clear private figures on sign-out or session expiry.
     choices = {}
     notice = '' // Remove customer data from this view.
   }
 
-  async function load(number = page) {
+  async function load(number = page, keepEdits = false) {
     loading = true
     error = '' // Keep pagination and mutations in a single request at a time.
     try {
       const data = await api('admin/orders?page=' + number) // The server validates the admin cookie on every read.
+      // Keep other unsaved selections after a save only while their original status still matches.
+      const pending = keepEdits ? orders.filter((row) => row.status !== choices[row.id]) : []
+      const nextChoices = Object.fromEntries(data.orders.map((row) => [row.id, row.status]))
+      for (const row of pending) {
+        if (nextChoices[row.id] === row.status) nextChoices[row.id] = choices[row.id]
+      }
+      overview = data.overview
       orders = data.orders
       statuses = data.statuses
       more = data.more
       page = number // Apply only a successful page load.
-      choices = Object.fromEntries(orders.map((order) => [order.id, order.status])) // Start each selector at the saved value.
+      choices = nextChoices // Each selector starts at its saved or still-valid pending status.
       signedIn = true // Orders are visible only after a successful authorization check.
     } catch (e) {
       if (e.status === 401)
@@ -90,6 +99,7 @@
       })
       orders = orders.map((row) => (row.id === order.id ? { ...row, status: result.status } : row)) // Display the confirmed status.
       notice = order.id + ' marked ' + result.status + '.'
+      await load(page, true) // Refresh counts and production needs after the committed change.
     } catch (e) {
       if (e.status === 401) clearOrders() // Remove the list on session expiry.
       if (e.status === 409) await load(page) // Restore the current server values before another edit.
@@ -145,11 +155,34 @@
     </form>
   {:else}
     <div class="section-head">
-      <h2>All orders</h2>
+      <h2 id="overview-title">Workshop overview</h2>
       <button class="secondary" disabled={busy || loading} on:click={() => load(page)}>
         Refresh
       </button>
     </div>
+    {#if overview}
+      <!-- These totals span the whole database, including orders on older pages. -->
+      <section class="overview" aria-labelledby="overview-title">
+        <dl class="overview-totals">
+          <div><dt>Verified users</dt><dd>{overview.verified_users}</dd></div>
+          <div><dt>Unique buyers</dt><dd>{overview.buyers}</dd></div>
+          <div><dt>Total orders</dt><dd>{overview.orders}</dd></div>
+          <div><dt>Order value</dt><dd>{euros(overview.order_value_cents)}<small>Excludes cancelled orders</small></dd></div>
+        </dl>
+        <div class="overview-breakdowns">
+          <div>
+            <h3>Orders by status</h3>
+            <dl>{#each statuses as status}<div><dt>{status}</dt><dd>{overview.by_status[status]}</dd></div>{/each}</dl>
+          </div>
+          <div>
+            <h3>Sheets to print</h3>
+            <small>Received and Printing orders</small>
+            <dl>{#each Object.entries(overview.sheets_to_print) as [finish, sheets]}<div><dt>{finish}</dt><dd>{sheets}</dd></div>{/each}</dl>
+          </div>
+        </div>
+      </section>
+    {/if}
+    <div class="section-head"><h2>All orders</h2></div>
     {#if !orders.length}<p>No orders yet.</p>{/if}
     {#each orders as order (order.id)}
         {@const copies = countCards(order.items)}
