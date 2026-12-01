@@ -1,6 +1,9 @@
 export const finishes = ['Non Foil', 'Foil', 'Surge Foil'] // Keep the print options in their production order.
 export const countCards = (rows) => rows.reduce((sum, row) => sum + row.qty, 0) // Count copies, including repeats.
 
+export const cardsPerSheet = 9 // Each finish uses its own nine-card stock.
+export const sheetCount = (copies) => Math.ceil(copies / cardsPerSheet) // Charge each started sheet once.
+
 const euroFormat = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'EUR' }) // Follow the visitor's number formatting.
 export const euros = (cents) => euroFormat.format(cents / 100) // Convert cents only when displaying a price.
 

@@ -6,7 +6,7 @@ import sqlite3  # Use Python's built-in transactional database.
 from contextlib import contextmanager  # Close each connection after its request.
 from pathlib import Path  # Resolve packaged files independently of the working directory.
 
-from .pricing import ORIGINAL_CENTS, snapshot_cost  # Backfill receipts with the agreed original rates.
+from .pricing import legacy_card_total  # Backfill receipts with the agreed original rates.
 
 ROOT = Path(__file__).resolve().parent.parent  # Locate the project and its built frontend.
 
@@ -58,6 +58,8 @@ def initialize():
         columns = {
             row["name"] for row in db.execute("PRAGMA table_info(orders)")
         }  # Identify the original schema.
+        if "sheet_charges" not in columns:
+            db.execute("ALTER TABLE orders ADD COLUMN sheet_charges TEXT")  # NULL identifies historical per-card receipts.
         if "status" not in columns:
             db.execute(
                 "ALTER TABLE orders ADD COLUMN status TEXT NOT NULL DEFAULT 'Received'"
@@ -68,15 +70,21 @@ def initialize():
             )  # Retain orders, sessions and email state.
             for row in db.execute("SELECT id, items FROM orders ORDER BY rowid"):
                 items = json.loads(row["items"])  # Load the original printings and quantities.
-                total = snapshot_cost(
-                    items, ORIGINAL_CENTS
-                )  # Always use 40/50/50, regardless of current settings.
+                total = legacy_card_total(items)  # Always use 40/50/50, regardless of current settings.
                 db.execute(
                     "UPDATE orders SET items=?, total_cents=? WHERE id=?",
                     (json.dumps(items), total, row["id"]),
                 )  # Freeze the receipt without requeuing mail.
         featured = json.loads((ROOT / "backend/featured.json").read_text())  # Load the starter printings.
         save_cards(db, featured)  # Recognize these printings even before the first live search.
+
+
+def unpack_receipt(row):
+    receipt = dict(row)  # Keep both the buyer and owner views on the same saved receipt.
+    receipt["items"] = json.loads(row["items"])
+    if row["sheet_charges"] is not None:  # Older receipts keep their per-card line prices.
+        receipt["sheet_charges"] = json.loads(row["sheet_charges"])
+    return receipt
 
 
 def save_cards(db, cards):

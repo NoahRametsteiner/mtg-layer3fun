@@ -2,6 +2,7 @@
   import Saturn from './Saturn.svelte' // Share the original globe and independently orbiting ASCII rings.
   import { onMount } from 'svelte' // Check the server-side admin session when the page opens.
   import { api, countCards, euros } from './shared.js' // Use the same receipt and EUR formatting as My orders.
+  import ReceiptLines from './ReceiptLines.svelte' // Share saved price details with the other receipt view.
   import Icon from './Icon.svelte' // Keep the admin interface consistent with the workshop.
 
   let signedIn = false,
@@ -151,26 +152,16 @@
     </div>
     {#if !orders.length}<p>No orders yet.</p>{/if}
     {#each orders as order (order.id)}
+        {@const copies = countCards(order.items)}
       <!-- Keep printing details and the status edit attached to their order reference. -->
       <article class="order-detail admin-order">
         <details>
           <summary>
             <strong>{order.id}</strong><span>
-              {order.email} · {new Date(order.created * 1000).toLocaleDateString()} · {countCards(
-                order.items
-              )} cards · {euros(order.total_cents)}
+              {order.email} · {new Date(order.created * 1000).toLocaleDateString()} · {copies} {copies === 1 ? 'card' : 'cards'} · {euros(order.total_cents)}
             </span>
           </summary>
-          {#each order.items as row}
-            <div class="history-row">
-              <div>
-                <strong>{row.card.name}</strong><small>
-                  {row.card.set} #{row.card.number} · {row.finish} · {euros(row.unit_cents)} each
-                </small>
-              </div>
-              <span>×{row.qty} · {euros(row.qty * row.unit_cents)}</span>
-            </div>
-          {/each}
+          <ReceiptLines {order} />
         </details>
         <form class="admin-status" on:submit|preventDefault={() => save(order)}>
           <label>

@@ -13,10 +13,10 @@
     <!-- The highlighted OTP panel holds the order reference on receipts. -->
     <tr><td style="padding:0 28px"><div style="background:#171717;border-left:4px solid #f25623;padding:18px 8px;text-align:center;font:bold 19px monospace;letter-spacing:.04em;color:#ffffff">$reference</div></td></tr>
     <tr><td style="padding:18px 28px 16px"><strong style="font-size:18px;color:#ffffff">Order total &nbsp; $total</strong><br>
-      <span style="color:#bdbdbd;font-size:14px">$count cards · $sheet_count</span></td></tr>
-    <!-- List every exact printing and its stored price, grouped by finish. -->
+      <span style="color:#bdbdbd;font-size:14px">$count $card_label · $sheet_count</span></td></tr>
+    <!-- List every exact printing with the saved charges for its finish. -->
     <tr><td style="padding:0 28px 24px"><table aria-label="Order items" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;color:#dedede;font-size:14px;line-height:1.5">
-      <thead><tr><th scope="col" align="left">Printing</th><th scope="col" align="right">Line total</th></tr></thead>
+      <thead><tr><th scope="col" align="left">Printing</th><th scope="col" align="right">$column_label</th></tr></thead>
       $printings</table></td></tr>
     $action
   </table>

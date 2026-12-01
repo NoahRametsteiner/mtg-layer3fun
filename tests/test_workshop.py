@@ -71,16 +71,16 @@ class WorkshopTest(unittest.TestCase):
                     )  # Codes cannot be replayed.
 
                 sign_in("Friend@example.com")  # Place the first friend's order.
-                invalid = [{**foils[0], "finish": "Foil"}, {**foils[1], "finish": "Surge Foil"}]
+                split = [{**foils[0], "qty": 1}, {**foils[1], "finish": "Surge Foil", "qty": 1}]
                 self.assertEqual(
-                    client.post("/api/orders", json={**order, "items": invalid}).status_code, 422
-                )  # 4+5 across finishes cannot share a sheet.
+                    client.post("/api/orders", json={**order, "items": split, "expected_total_cents": 450}).status_code, 409
+                )  # Two different finishes cannot share one sheet, even for one card each.
                 self.assertEqual(
                     client.post("/api/orders", json={**order, "items": []}).status_code, 422
                 )  # Empty orders fail.
                 order["items"] = foils + [
-                    {"id": a, "finish": "Non Foil", "qty": 18},
-                    {"id": b, "finish": "Surge Foil", "qty": 9},
+                    {"id": a, "finish": "Non Foil", "qty": 10},
+                    {"id": b, "finish": "Surge Foil", "qty": 1},
                 ]  # Four sheets across three finishes.
                 receipt = client.post(
                     "/api/orders", json=order
@@ -90,6 +90,8 @@ class WorkshopTest(unittest.TestCase):
                     client.post("/api/orders", json=order).json(), receipt
                 )  # Retry returns the same order.
                 history = client.get("/api/orders").json()  # Read this user's saved order.
+                self.assertEqual(history[0]["total_cents"], 1620)  # Ten Non Foil, nine mixed Foil and one Surge Foil.
+                self.assertEqual([charge["sheets"] for charge in history[0]["sheet_charges"].values()], [2, 1, 1])
                 self.assertEqual(len(history), 1)  # Double submission creates only one record.
                 self.assertEqual(
                     history[0]["items"][1]["card"]["id"], b
@@ -118,7 +120,7 @@ class WorkshopTest(unittest.TestCase):
                         for word in (
                             "friend@example.com",
                             "Foil",
-                            "18 cards",
+                            "10 cards / 2 sheets × €3.60 = €7.20",
                             "Sol Ring",
                             "https://scryfall.com/",
                         )
@@ -201,10 +203,10 @@ class WorkshopTest(unittest.TestCase):
             {"card": card, "finish": finish, "qty": 9} for finish in ("Non Foil", "Foil", "Surge Foil")
         ]
         original_rates = [40, 50, 50]  # These apply to unpriced orders even with a customized .env.
-        new_rates = [55, 61, 70]  # Deliberately make each finish distinct to catch mapping errors.
+        new_rates = [555, 610, 700]  # Deliberately make each finish distinct to catch mapping errors.
         settings = dict(
             zip(
-                ("PRICE_NON_FOIL_CENTS", "PRICE_FOIL_CENTS", "PRICE_SURGE_FOIL_CENTS"),
+                ("SHEET_PRICE_NON_FOIL_CENTS", "SHEET_PRICE_FOIL_CENTS", "SHEET_PRICE_SURGE_FOIL_CENTS"),
                 map(str, new_rates),
             )
         )
@@ -248,23 +250,23 @@ class WorkshopTest(unittest.TestCase):
                 self.assertEqual(
                     len(client.get("/api/orders").json()), 1
                 )  # An outdated quote creates no order.
-                order["expected_total_cents"] = 1674  # 9 × (55 + 61 + 70) cents at today's prices.
+                order["expected_total_cents"] = 1865  # One sheet at each of the three custom rates.
                 receipt = client.post(
                     "/api/orders", json=order
                 ).json()  # Store a second receipt at the current price.
                 self.assertIn("id", receipt)
-            with patch.dict(os.environ, {"PRICE_FOIL_CENTS": "80"}), TestClient(app) as client:
+            with patch.dict(os.environ, {"SHEET_PRICE_FOIL_CENTS": "800"}), TestClient(app) as client:
                 self.assertEqual(
-                    client.get("/api/prices").json()["Foil"], 80
+                    client.get("/api/prices").json()["Foil"], 800
                 )  # A restart applies an edited .env.
                 saved, old = client.get(
                     "/api/orders"
                 ).json()  # Read both receipts after the second startup.
                 self.assertEqual(old, legacy)  # The migration does not run again.
                 self.assertEqual(
-                    [row["unit_cents"] for row in saved["items"]], new_rates
+                    [charge["rate_cents"] for charge in saved["sheet_charges"].values()], new_rates
                 )  # The second receipt keeps its rates.
-                self.assertEqual(saved["total_cents"], 1674)  # Its total is independent of the new quote.
+                self.assertEqual(saved["total_cents"], 1865)  # Its total is independent of the new quote.
                 self.assertEqual(
                     client.post("/api/orders", json=order).json(), receipt
                 )  # Retry returns the prior sale at its original price.
@@ -278,8 +280,8 @@ class WorkshopTest(unittest.TestCase):
                 with patch.object(mail, "send") as delivered:
                     mail.notify(pending)  # Render from the saved line items and total.
                     self.assertIn(
-                        "Order total: €16.74", delivered.call_args.args[2]
+                        "Order total: €18.65", delivered.call_args.args[2]
                     )  # Mail agrees with the receipt.
                     self.assertIn(
-                        "€0.61 each", delivered.call_args.args[2]
+                        "1 sheet × €6.10 = €6.10", delivered.call_args.args[2]
                     )  # Delayed delivery keeps the historical foil rate.

@@ -1,6 +1,7 @@
 <script>
   import Saturn from "./Saturn.svelte"; // Share the original globe and independently orbiting ASCII rings.
   import { onMount, tick } from "svelte"; // Restore the account and return focus after dialog changes.
+  import ReceiptLines from './ReceiptLines.svelte' // Share saved price details with the other receipt view.
   import Catalog from "./Catalog.svelte"; // Search and select Scryfall printings.
   import Queue from "./Queue.svelte"; // Show quantities and independent sheet counters.
   import Dialog from "./Dialog.svelte"; // Use accessible native modals.
@@ -8,7 +9,7 @@
   import ImportDeck from "./ImportDeck.svelte"; // Import Moxfield lists and links.
   import PickCard from "./PickCard.svelte"; // Configure a printing before adding it.
   import Icon from "./Icon.svelte"; // Draw the compact workshop icons.
-  import { api, loadDraft, countCards, euros } from "./shared.js"; // Share requests, persistence and arithmetic.
+  import { api, loadDraft, finishes, countCards, sheetCount, euros } from "./shared.js"; // Share requests, persistence and arithmetic.
 
   let prices = null; // Keep the current per-finish prices returned by FastAPI.
   let priceError = ""; // Offer a retry if the live rates cannot be loaded.
@@ -27,8 +28,9 @@
   let sessionReady = false; // Enable account actions after checking the cookie.
   let historyVersion = 0; // Ignore a response belonging to an earlier session.
   let opener; // Restore keyboard focus to the button that opened a dialog.
+  $: tally = finishes.map((name) => countCards(draft.items.filter((row) => row.finish === name))); // Combine printings by finish.
   $: totalCents = prices
-    ? draft.items.reduce((sum, row) => sum + row.qty * prices[row.finish], 0)
+    ? tally.reduce((sum, copies, i) => sum + sheetCount(copies) * prices[finishes[i]], 0)
     : null; // Reprice the draft on every edit.
   $: {
     try {
@@ -58,7 +60,7 @@
       prices = await api("prices");
     } catch {
       // Use the current server-side rates for every visitor.
-      priceError = "Could not load card prices.";
+      priceError = "Could not load sheet prices.";
     } // Preserve the draft and offer a retry.
   }
   onMount(() => {
@@ -233,6 +235,7 @@
       /><Queue
         items={draft.items}
         {prices}
+        {tally}
         {totalCents}
         {priceError}
         {loadPrices}
@@ -265,26 +268,16 @@
         </div>
       {:else}
         {#each orders as order}
+        {@const copies = countCards(order.items)}
           <!-- Expand a saved order to read its exact printings, finishes and copies. -->
           <details class="order-detail">
             <summary>
               <strong>{order.id}</strong><span>
-                {new Date(order.created * 1000).toLocaleDateString()} · {countCards(
-                  order.items,
-                )} cards · {euros(order.total_cents)} ·
+                {new Date(order.created * 1000).toLocaleDateString()} · {copies} {copies === 1 ? 'card' : 'cards'} · {euros(order.total_cents)} ·
                 <b class="order-status">{order.status}</b>
               </span>
             </summary>
-            {#each order.items as row}<div class="history-row">
-                <div>
-                  <strong>{row.card.name}</strong><small>
-                    {row.card.set} #{row.card.number} · {row.finish} · {euros(
-                      row.unit_cents,
-                    )} each
-                  </small>
-                </div>
-                <span>×{row.qty} · {euros(row.qty * row.unit_cents)}</span>
-              </div>{/each}
+            <ReceiptLines {order} />
           </details>
         {/each}
       {/if}

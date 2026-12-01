@@ -1,30 +1,38 @@
-"""EUR pricing for current quotes and immutable order receipts."""
+"""EUR pricing for nine-card sheets and historical per-card receipts."""
 
-import os  # Docker Compose supplies the owner's .env settings to the process.
+import os  # Docker Compose loads prices from the owner's private .env.
 
-# These are also the agreed prices for orders placed before prices were recorded.
-ORIGINAL_CENTS = {"Non Foil": 40, "Foil": 50, "Surge Foil": 50}
+CARDS_PER_SHEET = 9  # A sheet holds one finish and can contain different printings.
+DEFAULT_SHEET_CENTS = {"Non Foil": 360, "Foil": 450, "Surge Foil": 450}
+ORIGINAL_CENTS = {"Non Foil": 40, "Foil": 50, "Surge Foil": 50}  # Only for unpriced historical orders.
 
 
 def configured_prices():
-    prices = {}  # Load the active price per card once at startup.
-    for finish, default in ORIGINAL_CENTS.items():
-        key = "PRICE_" + finish.upper().replace(" ", "_") + "_CENTS"  # For example, PRICE_NON_FOIL_CENTS.
-        raw = os.getenv(key, str(default)).strip()  # Existing installations can omit the new settings.
-        if (
-            not raw.isascii() or not raw.isdecimal() or len(raw) > 9
-        ):  # Keep even the largest cart exact in JavaScript.
+    prices = {}  # Load one rate per finish at startup.
+    for finish, default in DEFAULT_SHEET_CENTS.items():
+        key = "SHEET_PRICE_" + finish.upper().replace(" ", "_") + "_CENTS"
+        raw = os.getenv(key, str(default)).strip()  # Allow a fresh installation to use the standard rates.
+        if not raw.isascii() or not raw.isdecimal() or len(raw) > 9:
             raise ValueError(f"{key} must contain 1–9 digits in whole euro cents.")
-        prices[finish] = int(raw)  # Integer cents avoid floating-point rounding.
+        prices[finish] = int(raw)  # Keep the quote exact in Python and JavaScript.
     return prices
 
 
-def snapshot_cost(items, prices):
-    total = 0  # Accumulate the order in whole euro cents.
-    for item in items:
-        item["unit_cents"] = prices[item["finish"]]  # Freeze the price beside the ordered quantity.
-        total += item["qty"] * item["unit_cents"]  # Count every copy at its saved unit price.
-    return total  # Persist this total in the same transaction as the line items.
+def sheet_count(cards):
+    return (cards + CARDS_PER_SHEET - 1) // CARDS_PER_SHEET  # Charge for each started sheet.
+
+
+def price_sheets(counts, prices):
+    return {
+        finish: {"sheets": sheet_count(counts[finish]), "rate_cents": rate}
+        for finish, rate in prices.items() if counts.get(finish)  # Omit unused finishes from the receipt.
+    }
+
+
+def legacy_card_total(items):
+    for item in items:  # Preserve the unit prices promised before receipts recorded prices.
+        item["unit_cents"] = ORIGINAL_CENTS[item["finish"]]
+    return sum(item["qty"] * item["unit_cents"] for item in items)
 
 
 def euros(cents):

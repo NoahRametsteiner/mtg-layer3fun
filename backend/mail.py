@@ -1,6 +1,5 @@
 """SMTP delivery and the durable order-notification queue."""
 
-import json  # Read the immutable order snapshot.
 import logging  # Report delivery failures without logging codes or secrets.
 import os  # Read SMTP credentials only on the server.
 import smtplib  # Send email with the Python standard library.
@@ -14,8 +13,8 @@ from html import escape  # Keep receipt data safe in HTML text and link attribut
 from string import Template  # Fill the email layout without adding a templating dependency.
 from email.message import EmailMessage  # Construct properly encoded plain-text messages.
 from threading import Event  # Wake the worker after checkout or during shutdown.
-from .pricing import euros  # Print saved amounts in EUR.
-from .storage import ROOT, database  # Read and update durable notification state.
+from .pricing import euros, sheet_count  # Print saved amounts in EUR.
+from .storage import ROOT, database, unpack_receipt  # Read and update durable notification state.
 
 wake = Event()  # Signal that a new order may be ready for delivery.
 
@@ -68,7 +67,10 @@ ORDER_EMAIL_HTML = Template((ROOT / "backend/order.html").read_text(encoding="ut
 
 
 def notify(order, *, customer=False):
-    items = json.loads(order["items"])  # Use exactly the printings saved at checkout.
+    receipt = unpack_receipt(order)  # Read the frozen rates even after a price edit or SMTP retry.
+    items = receipt["items"]
+    charges = receipt["sheet_charges"]  # Historical per-card orders have no sheet charge snapshot.
+    total_sheets = 0  # Add physical sheets for each finish separately.
     # Choose each destination independently so the customer's email has its own To header and link.
     recipient = order["email"] if customer else os.environ["ORDER_EMAIL"]
     heading = "Order confirmed" if customer else "New order"
@@ -88,15 +90,19 @@ def notify(order, *, customer=False):
         group = [item for item in items if item["finish"] == finish]  # Keep only this finish.
         if group:
             total = sum(item["qty"] for item in group)  # Count cards including repeated copies.
-            lines.append(
-                f"{finish} — {total} cards / {total // 9} sheet(s)"
-            )  # Show how many sheets to prepare.
-            sheets = total // 9  # Each finish is already validated as whole sheets.
+            card_label = "card" if total == 1 else "cards"  # Partial orders can contain a single card.
+            sheets = charges[finish]["sheets"] if charges else sheet_count(total)
+            total_sheets += sheets  # Partially filled sheets still need their own physical stock.
+            detail = f"{sheets} {'sheet' if sheets == 1 else 'sheets'}"
+            if charges:  # Sheet-priced orders show one subtotal per finish.
+                rate = charges[finish]["rate_cents"]
+                detail += f" × {euros(rate)} = {euros(sheets * rate)}"
+            lines.append(f"{finish} — {total} {card_label} / {detail}")
             sections.append(
                 f'<tbody><tr><th colspan="2" scope="rowgroup" align="left" '
                 f'style="background:#303030;border-left:3px solid #f25623;padding:8px;color:#ffffff">'
-                f'{finish} <span style="font-weight:normal;color:#dedede">· {total} cards · '
-                f"{sheets} {'sheet' if sheets == 1 else 'sheets'}</span></th></tr>"
+                f'{finish} <span style="font-weight:normal;color:#dedede">· {total} {card_label} · '
+                f"{detail}</span></th></tr>"
             )
             for item in group:  # Include unambiguous printing identifiers and source links.
                 card = item["card"]
@@ -105,27 +111,24 @@ def notify(order, *, customer=False):
                 )  # Card names can contain punctuation and HTML-significant characters.
                 if card["url"].startswith(("https://scryfall.com/", "https://www.scryfall.com/")):
                     name = f'<a href="{escape(card["url"])}" style="color:#ffad90">{name}</a>'  # Link only to the printing provider.
-                unit = euros(item["unit_cents"])  # Read the unit price saved with this order.
-                subtotal = euros(
-                    item["qty"] * item["unit_cents"]
-                )  # Use the same amount in both email alternatives.
+                quantity = item["qty"]  # Sheet-priced cards list only the number to print.
+                amount = f"×{quantity}"
+                lines.append(f"  {quantity} × {card['name']} ({card['set']}) {card['number']}")
+                if not charges:  # Keep the original line totals on historical receipts.
+                    unit = euros(item["unit_cents"])
+                    subtotal = euros(quantity * item["unit_cents"])
+                    amount = f"<strong>{subtotal}</strong><br><small>{quantity} × {unit}</small>"
+                    lines.append(f"  {unit} each · {subtotal} for this line")
+                lines.append(f"  {card['url']}")
                 sections.append(
                     f'<tr><td style="padding:9px 5px;border-bottom:1px solid #4d4d4d"><strong>{name}</strong><br>'
                     f"<small>{escape(card['set'])} · #{escape(str(card['number']))}</small></td>"
                     f'<td align="right" style="padding:9px 5px;border-bottom:1px solid #4d4d4d">'
-                    f"<strong>{subtotal}</strong><br><small>{item['qty']} × {unit}</small></td></tr>"
-                )
-                lines.extend(
-                    [
-                        f"  {item['qty']} × {card['name']} ({card['set']}) {card['number']}",
-                        f"  {unit} each · {subtotal} for this line",
-                        f"  {card['url']}",
-                    ]
+                    f"{amount}</td></tr>"
                 )
             sections.append("</tbody>")  # Finish this stock group before the next one.
             lines.append("")  # Separate finishes in the plain-text email.
     count = sum(item["qty"] for item in items)  # Count physical copies across all stocks.
-    sheets = count // 9  # Each sheet can hold exactly nine copies of one finish.
     origin = (
         os.getenv("PUBLIC_ORIGIN", "").strip().rstrip("/")
     )  # The app validates this HTTPS origin at startup.
@@ -146,7 +149,9 @@ def notify(order, *, customer=False):
         reference=escape(order["id"]),
         total=euros(order["total_cents"]),
         count=count,
-        sheet_count=f"{sheets} {'sheet' if sheets == 1 else 'sheets'}",
+        card_label="card" if count == 1 else "cards",
+        sheet_count=f"{total_sheets} {'sheet' if total_sheets == 1 else 'sheets'}",
+        column_label="Copies" if charges else "Line total",
         printings="".join(sections),
         action=action,
     )  # Fill the inline-styled receipt from the frozen snapshot.

@@ -4,15 +4,15 @@ A self-hosted proxy card workshop for friends. Svelte uses classic reactive decl
 
 ## Start with Docker
 
-1. Extract the archive and open a terminal in the directory containing `compose.yaml`.
-2. Edit the supplied `.env`. Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` and `ORDER_EMAIL`. Use the inbox that should receive orders for `ORDER_EMAIL`. The archive's starter configuration contains placeholder mail settings.
-3. For a separate Nginx container on the same Docker host, set `PROXY_NETWORK` to its existing Docker network in `.env`. Set `PUBLIC_ORIGIN` to the actual public HTTPS origin and `FORWARDED_ALLOW_IPS` to the proxy's stable IP **on that shared network**. Keep `COOKIE_SECURE=true`. The command below uses the bundled network overlay.
+1. Extract the archive and open a terminal in the directory containing `docker-compose.yaml`.
+2. For a new installation, copy `.env.example` to `.env`. Edit the private `.env` file. Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` and `ORDER_EMAIL`. Use the inbox that should receive orders for `ORDER_EMAIL`. The archive's starter configuration contains placeholder mail settings.
+3. The supplied service joins the existing `ext-proxy` network. Set `PUBLIC_ORIGIN` to the actual public HTTPS origin and `FORWARDED_ALLOW_IPS` to the proxy's stable IP on that network. Keep `COOKIE_SECURE=true`.
 
    ```sh
-   docker compose -f compose.yaml -f compose.proxy.yaml up -d --build
+   docker compose up -d --build mtg-layer3fun
    ```
 
-4. Set the proxy upstream to `http://workshop:8000`. Keep the Docker host's port 8000 bound to loopback. If your existing Compose deployment already provides a private proxy network, preserve that configuration and use your existing Compose command.
+4. Set the proxy upstream to `http://mtg-layer3fun:8000`. The supplied Compose file also publishes port 8022 on the host. Restrict its reachability to your intended network. If your existing Compose deployment already provides a private proxy network, preserve that configuration and use your existing Compose command.
 
 ## Upgrade an existing installation
 
@@ -40,33 +40,33 @@ The server exchanges the token for a separate one-hour Secure, HttpOnly, SameSit
        proxy_set_header Host $host;                   # Preserve the configured public hostname.
        proxy_set_header X-Forwarded-For $remote_addr; # Send the visitor IP already restored by real-IP.
        proxy_set_header X-Forwarded-Proto $scheme;    # Full (strict) reaches Nginx over HTTPS.
-       proxy_pass http://workshop:8000;               # Forward on the private Docker network.
+       proxy_pass http://mtg-layer3fun:8000;               # Forward on the private Docker network.
    }
    ```
 
-   With **Nginx Proxy Manager**, configure the Proxy Host's public domain, upstream scheme `http`, forward hostname `workshop`, port `8000`, SSL certificate and **Force SSL**. Use the real-IP settings at a supported configuration scope. NPM generates its own proxy location. Inspect the effective configuration with `nginx -T` inside the NPM container and validate changes with `nginx -t`. Ensure it forwards the public Host, an HTTPS scheme, and the restored visitor as the rightmost address when using `$proxy_add_x_forwarded_for`. [NPM custom configuration](https://nginxproxymanager.com/advanced-config/#custom-nginx-configurations)
+   With **Nginx Proxy Manager**, configure the Proxy Host's public domain, upstream scheme `http`, forward hostname `mtg-layer3fun`, port `8000`, SSL certificate and **Force SSL**. Use the real-IP settings at a supported configuration scope. NPM generates its own proxy location. Inspect the effective configuration with `nginx -T` inside the NPM container and validate changes with `nginx -t`. Ensure it forwards the public Host, an HTTPS scheme, and the restored visitor as the rightmost address when using `$proxy_add_x_forwarded_for`. [NPM custom configuration](https://nginxproxymanager.com/advanced-config/#custom-nginx-configurations)
 4. Identify the proxy's **single peer IP** with `docker network inspect NETWORK --format '{{range .Containers}}{{println .Name .IPv4Address .IPv6Address}}{{end}}'`, substituting the shared network name. For `FORWARDED_ALLOW_IPS` use the proxy container's address without the prefix length shown by Docker. Keep that address stable. FastAPI uses Uvicorn's verified peer information for rate limits and the HTTPS admin check. [Uvicorn proxy settings](https://uvicorn.dev/settings/#http)
 5. Configure Cloudflare to **bypass cache** for `/api/*`, `/mtg-admin` and `/mtg-admin/*`, including any higher-priority cache overrides. Allow the app shell to honor its `no-store` response and cache the hashed static assets normally. Keep HTML/script rewriting off for this host if it conflicts with the app's same-origin Content Security Policy. [Cloudflare cache settings](https://developers.cloudflare.com/cache/how-to/cache-rules/settings/)
 
 After rollout, open `/mtg-admin` in a private window, sign in over HTTPS, and compare one order's saved status with the buyer's **My orders**. Check that Nginx sees the visitor IP and that only the proxy can reach the backend from outside the Docker host.
 
-## Edit card prices
+## Edit sheet prices
 
-Set the following keys in `.env`. Add them to an existing installation's file if needed. Use whole euro cents per card.
+Add these keys to your existing private `.env`, or edit them in the copy you made from `.env.example`. Each value is the price of one started nine-card sheet, in whole euro cents. These keys replace the old per-card `PRICE_*_CENTS` settings.
 
 ```dotenv
-PRICE_NON_FOIL_CENTS=40
-PRICE_FOIL_CENTS=50
-PRICE_SURGE_FOIL_CENTS=50
+SHEET_PRICE_NON_FOIL_CENTS=360
+SHEET_PRICE_FOIL_CENTS=450
+SHEET_PRICE_SURGE_FOIL_CENTS=450
 ```
 
-After a price edit, rerun your deployment’s Compose up command to recreate the service with the new environment. The three defaults also work when an older `.env` omits the keys. The order builder displays the running total above checkout. For example, nine Non Foil cards and nine Foil cards total **€8.10** at the starting prices. Each submitted order stores its own unit prices and total for history and email delivery.
+After a price edit, rerun your deployment’s Compose up command to recreate the service with the new environment. The three defaults also work when an older `.env` omits the keys. The order builder displays the running total above checkout. One to nine Foil cards cost **€4.50**. Ten Foil cards cost **€9.00**. One Non Foil and one Foil card cost **€8.10** together. Each new order stores the sheet count and rate per finish with its total. Historical receipts and emails use the prices recorded at checkout.
 
 ## Place an order
 
 - Browse featured printings or search by name or Scryfall syntax, such as `sol ring set:cmm`. Each result identifies its set and collector number.
 - Select a printing, inspect its faces, choose a finish and enter the number of copies. The draft is saved in that browser.
-- Fill each finish independently. Four Foil Sol Rings and five Foil Counterspells fill one sheet. Four Non Foil and five Foil cards leave two incomplete sheets. An unused finish can stay at zero.
+- Order any positive number of cards. Different printings share a sheet when they have the same finish. Each started sheet costs the full sheet rate. The progress bars show how many more cards fit at the same price.
 - Sign in using the six-digit code sent to the buyer's email. A code expires after ten minutes and can be used once. After signing in, select **Place order**.
 - **My orders** lists that email address's orders and their current status. Expand one to see every printing, finish and quantity. The workshop owner receives a separate plain-text email grouped by finish with sheet counts and printing links. Payment is handled separately.
 
@@ -102,16 +102,16 @@ For public deck URLs, configure your own Moxfield-approved `MOXFIELD_USER_AGENT`
 
 Up to 20 new orders per customer per hour are accepted. An idempotent checkout retry returns the existing receipt. Run one application worker. It coordinates the email queue and Scryfall request budget. Checkout saves the order and its pending notification together. Failed order emails remain queued across restarts. A crash immediately after SMTP acceptance can repeat an email with the same order reference. Retrying checkout reuses the same request key.
 
-Inspect logs with `docker compose logs --tail=100 workshop`. Rebuild after editing source with `docker compose up -d --build`. Keep the `workshop-data` volume when updating the container.
+Inspect logs with `docker compose logs --tail=100 mtg-layer3fun`. Rebuild after editing source with `docker compose up -d --build`. Keep the `workshop-data` volume when updating the container.
 
 To back up the live database, take a consistent SQLite snapshot, then copy it to the host.
 
 ```sh
-docker compose exec -T workshop python -c "import os, sqlite3; src = sqlite3.connect(os.environ['DB_PATH']); dst = sqlite3.connect('/app/data/workshop-backup.db'); src.backup(dst); dst.close(); src.close()"
-docker compose cp workshop:/app/data/workshop-backup.db ./workshop-backup.db
+docker compose exec -T mtg-layer3fun python -c "import os, sqlite3; src = sqlite3.connect(os.environ['DB_PATH']); dst = sqlite3.connect('/app/data/workshop-backup.db'); src.backup(dst); dst.close(); src.close()"
+docker compose cp mtg-layer3fun:/app/data/workshop-backup.db ./workshop-backup.db
 ```
 
-For a first live check, sign in with your own address, add nine cards in one finish and submit the order. Check both **My orders** and the configured owner inbox.
+For a first live check, sign in with your own address, add one card in any finish and submit the order. Check both **My orders** and the configured owner inbox.
 
 ## Run the checks locally
 
@@ -125,4 +125,4 @@ npm ci
 npm run build
 ```
 
-The tests use a temporary database and capture outgoing mail. Admin checks cover authorization, status visibility, token rotation, session expiry, rate limits and trusted proxy headers. They exercise code reuse and guess limits, private history, mixed sheets, incomplete orders, repeat submissions and notification retry. Card artwork and data come from Scryfall. Individual artists are credited in the printing picker.
+The tests use a temporary database and capture outgoing mail. Admin checks cover authorization, status visibility, token rotation, session expiry, rate limits and trusted proxy headers. They exercise code reuse and guess limits, private history, mixed printings, partial sheets, repeat submissions and notification retry. Card artwork and data come from Scryfall. Individual artists are credited in the printing picker.

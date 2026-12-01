@@ -1,7 +1,6 @@
 """Token-based administrator sessions and order status management."""
 
 import hmac  # Compare secrets in constant time and bind sessions to the configured token.
-import json  # Return saved order lines to the print operator.
 import os  # Read the secret only on the server.
 import secrets  # Create independent, opaque browser session identifiers.
 import time  # Enforce an absolute session lifetime.
@@ -17,7 +16,7 @@ from fastapi import (
 from pydantic import BaseModel, SecretStr  # Redact the token in the model's string representation.
 from . import mail  # Wake the existing delivery worker after a status change commits.
 from .security import rate_limit  # Limit token guesses by the verified client address.
-from .storage import database  # Store revoked/active sessions and durable order statuses.
+from .storage import database, unpack_receipt  # Store revoked/active sessions and durable order statuses.
 
 router = APIRouter(prefix="/api/admin")  # Keep owner-only operations together.
 Status = Literal["Received", "Printing", "Ready", "Completed", "Cancelled"]  # Supported workflow states.
@@ -94,12 +93,12 @@ def orders(page: int = Query(1, ge=1, le=10_000_000)):
     size = 25  # Browse all orders without loading every receipt on each visit.
     with database() as db:
         rows = db.execute(
-            """SELECT id,email,created,items,total_cents,status FROM orders
+            """SELECT id,email,created,items,total_cents,sheet_charges,status FROM orders
                             ORDER BY created DESC,rowid DESC LIMIT ? OFFSET ?""",
             (size + 1, (page - 1) * size),
         ).fetchall()
     return {
-        "orders": [{**dict(row), "items": json.loads(row["items"])} for row in rows[:size]],
+        "orders": [unpack_receipt(row) for row in rows[:size]],
         "more": len(rows) > size,
         "statuses": get_args(Status),
     }  # Drive the selector from the validated values.

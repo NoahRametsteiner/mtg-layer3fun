@@ -1,11 +1,9 @@
 <script>
-  import { finishes, countCards, euros } from './shared.js' // Use the same finish names as checkout.
+  import { finishes, cardsPerSheet, sheetCount, countCards, euros } from './shared.js' // Use the same finish names as checkout.
   import Icon from './Icon.svelte' // Keep sheet, account and delete actions recognizable.
   export let items, email, update, submit, busy, error // Render draft state and let the parent save edits.
-  export let prices, totalCents, priceError, loadPrices // Read the current quote and retry failed loads.
+  export let prices, tally, totalCents, priceError, loadPrices // Read the current quote and retry failed loads.
   $: total = countCards(items) // Count every selected copy.
-  $: tally = finishes.map((name) => countCards(items.filter((row) => row.finish === name))) // Count independently per stock.
-  $: ready = total > 0 && tally.every((n) => n % 9 === 0) // All active finishes must fill their own sheets.
 </script>
 
 <!-- Keep the physical sheet constraints visible alongside the catalog. -->
@@ -58,24 +56,22 @@
     </div>
   {/if}
   <div class="progress-title">
-    <span class="meta">Sheet progress</span><span class="source">9 cards / sheet</span>
+    <span class="meta">Sheet progress</span><span class="source">{cardsPerSheet} cards / sheet</span>
   </div>
   {#each finishes as name, i}
     <!-- Nine segments show how many positions are filled on the current sheet. -->
     <div class="finish-row">
       <div class="between">
-        <span class="finish-name"><i class={'swatch f' + i}></i>{name}{#if prices}<small>{euros(prices[name])} each</small>{/if}</span><span class="mono">
-          {tally[i]} <em>/ {Math.max(9, Math.ceil(tally[i] / 9) * 9)}</em>
+        <span class="finish-name"><i class={'swatch f' + i}></i>{name}{#if prices}<small>{euros(prices[name])} / sheet</small>{/if}</span><span class="mono">
+          {tally[i]} <em>/ {Math.max(1, sheetCount(tally[i])) * cardsPerSheet}</em>
         </span>
       </div>
       <div class="segments" aria-hidden="true">
-        {#each Array(9) as _, j}<i class:filled={j < (tally[i] ? ((tally[i] - 1) % 9) + 1 : 0)}
+        {#each Array(cardsPerSheet) as _, j}<i class:filled={j < (tally[i] ? ((tally[i] - 1) % cardsPerSheet) + 1 : 0)}
           ></i>{/each}
       </div>
       {#if tally[i] > 0}<small>
-          {tally[i] % 9
-            ? 'Add ' + (9 - (tally[i] % 9)) + ' more to fill this sheet.'
-            : tally[i] / 9 + ' complete sheet(s)'}
+          {sheetCount(tally[i])} {sheetCount(tally[i]) === 1 ? 'sheet' : 'sheets'}{#if tally[i] % cardsPerSheet} · Room for {cardsPerSheet - tally[i] % cardsPerSheet} more at this price{/if}
         </small>{/if}
     </div>
   {/each}
@@ -83,8 +79,8 @@
   {#if priceError}<p class="error" role="alert">{priceError} <button class="textbtn" on:click={loadPrices}>Retry</button></p>{/if}
   <!-- Keep the live quote immediately above the action for guests and signed-in buyers. -->
   <div class="order-total"><span>Order total</span><strong aria-live="polite">{totalCents === null ? '—' : euros(totalCents)}</strong></div>
-  <!-- Guests can sign in at any time. Submission requires a full, nonempty draft. -->
-  <button class="checkout" disabled={busy || (email && (!ready || totalCents === null))} on:click={submit}>
+  <!-- Guests can sign in at any time. Submission requires a nonempty draft with a loaded quote. -->
+  <button class="checkout" disabled={busy || (email && (!total || totalCents === null))} on:click={submit}>
     <Icon name={email ? 'bag' : 'lock'} size={16} />{busy
       ? 'Submitting…'
       : email

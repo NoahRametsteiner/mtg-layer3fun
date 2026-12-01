@@ -38,8 +38,8 @@ from .security import (
 )  # Enforce origin, body and client limits.
 from . import mail  # Share SMTP delivery between sign-in and order notifications.
 from .catalog import router  # Include search and deck import.
-from .pricing import configured_prices, snapshot_cost  # Quote and save prices using integer euro cents.
-from .storage import ROOT, database, initialize  # Use one persistent SQLite database.
+from .pricing import configured_prices, price_sheets  # Quote and save prices using integer euro cents.
+from .storage import ROOT, database, initialize, unpack_receipt  # Use one persistent SQLite database.
 
 code_key = secrets.token_bytes(
     32
@@ -204,7 +204,7 @@ def require_user(email=Depends(current_user)):
 
 @app.get("/api/prices")
 def current_prices():
-    return app.state.prices  # Guests and signed-in buyers see the same active per-card rates.
+    return app.state.prices  # Guests and signed-in buyers see the same active per-sheet rates.
 
 
 @app.get("/api/me")
@@ -246,8 +246,6 @@ def checkout(order: Order, email=Depends(require_user)):
         totals[line.finish] += line.qty  # Different printings may share a sheet.
     if any(qty > 999 for qty in quantities.values()):
         raise HTTPException(422, "Use up to 999 copies of one printing per finish.")
-    if any(total % 9 for total in totals.values()):
-        raise HTTPException(422, "Every selected finish must fill complete sheets of nine cards.")
     with database() as db:
         db.execute("BEGIN IMMEDIATE")  # Make duplicate detection and saving one operation.
         old = db.execute(
@@ -270,17 +268,16 @@ def checkout(order: Order, email=Depends(require_user)):
             items.append(
                 {"card": json.loads(record["payload"]), "finish": finish, "qty": qty}
             )  # Keep the details for fulfillment.
-        total = snapshot_cost(
-            items, app.state.prices
-        )  # The server prices trusted quantities and finishes.
+        charges = price_sheets(totals, app.state.prices)  # Mix printings before rounding each finish up.
+        total = sum(line["sheets"] * line["rate_cents"] for line in charges.values())  # Bill in cents.
         if order.expected_total_cents is not None and order.expected_total_cents != total:
             raise HTTPException(
                 409, "Prices changed. Review the updated total before placing your order."
             )
         identifier = "L3-" + secrets.token_hex(6).upper()  # Generate a recognizable order reference.
         db.execute(
-            "INSERT INTO orders(id,email,request_key,created,items,total_cents) VALUES(?,?,?,?,?,?)",
-            (identifier, email, str(order.key), int(time.time()), json.dumps(items), total),
+            "INSERT INTO orders(id,email,request_key,created,items,total_cents,sheet_charges) VALUES(?,?,?,?,?,?,?)",
+            (identifier, email, str(order.key), int(time.time()), json.dumps(items), total, json.dumps(charges)),
         )  # Save before attempting SMTP.
     mail.wake.set()  # Deliver the pending notification after the order commits.
     return {"id": identifier}
@@ -290,12 +287,10 @@ def checkout(order: Order, email=Depends(require_user)):
 def history(email=Depends(require_user)):
     with database() as db:
         rows = db.execute(
-            "SELECT id,created,items,total_cents,status FROM orders WHERE email=? ORDER BY created DESC,rowid DESC",
+            "SELECT id,created,items,total_cents,sheet_charges,status FROM orders WHERE email=? ORDER BY created DESC,rowid DESC",
             (email,),
         )  # Scope every result to this session.
-        return [
-            {**dict(row), "items": json.loads(row["items"])} for row in rows
-        ]  # Return newest orders first.
+        return [unpack_receipt(row) for row in rows]  # Return newest orders first.
 
 
 @app.get("/api/featured")
