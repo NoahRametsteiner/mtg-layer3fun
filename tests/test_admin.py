@@ -16,7 +16,7 @@ from uvicorn.middleware.proxy_headers import (
 from backend import mail  # Keep the test outbox offline.
 from backend.admin import COOKIE  # Verify the actual administrator cookie.
 from backend.main import app, cookie_name  # Use the real app and customer session name.
-from backend.storage import database  # Inspect stored states after HTTP mutations.
+from backend.storage import database, initialize  # Exercise upgrades and inspect stored states.
 
 
 class AdminTest(unittest.TestCase):
@@ -106,6 +106,37 @@ class AdminTest(unittest.TestCase):
         )  # All receipt amounts and printings remain intact.
         self.assertEqual(self.client.post("/api/admin/logout", json={}).status_code, 200)
         self.assertEqual(self.client.get("/api/admin/orders").status_code, 401)
+
+    def test_workshop_overview(self):
+        # Recreate an upgrade with legacy receipts, an expired verified session and a code-only visitor.
+        with database() as db:
+            db.execute("DROP TABLE verified_users")  # The earlier release had no customer registry.
+            db.execute("INSERT INTO sessions VALUES('old','visitor@example.com',1)")
+            db.execute("INSERT INTO codes VALUES('unverified@example.com','unused',1,5)")
+            db.execute("UPDATE orders SET status='Cancelled' WHERE id='L3-0'")
+            db.execute("UPDATE orders SET status='Ready' WHERE id='L3-1'")
+            db.execute("UPDATE orders SET status='Completed' WHERE id='L3-2'")
+            charges = {"Non Foil": {"sheets": 1, "rate_cents": 360}, "Surge Foil": {"sheets": 1, "rate_cents": 450}}
+            db.execute("UPDATE orders SET status='Printing', sheet_charges=?, total_cents=810 WHERE id='L3-3'", (json.dumps(charges),))
+            mixed = [{"finish": "Foil", "qty": 4}, {"finish": "Foil", "qty": 5}]
+            db.execute("UPDATE orders SET items=? WHERE id='L3-4'", (json.dumps(mixed),))  # One legacy sheet.
+        initialize()  # Backfill both buyers and the retained session, without counting an OTP request.
+        with database() as db:
+            db.execute("DELETE FROM sessions")  # The verified user count survives session cleanup.
+        initialize()  # A second startup must preserve the backfilled users.
+        self.assertEqual(self.client.get("/api/admin/orders").status_code, 401)
+        self.login()
+        overview = self.client.get("/api/admin/orders").json()["overview"]
+        self.assertEqual(overview, {
+            "verified_users": 3, "buyers": 2, "orders": 26, "order_value_cents": 11610,
+            "by_status": {"Received": 22, "Printing": 1, "Ready": 1, "Completed": 1, "Cancelled": 1},
+            "sheets_to_print": {"Non Foil": 1, "Foil": 22, "Surge Foil": 1},
+        })
+        self.assertEqual(self.client.get("/api/admin/orders?page=2").json()["overview"], overview)
+        self.client.post("/api/admin/orders/L3-3/status", json={"previous": "Printing", "status": "Ready"})
+        updated = self.client.get("/api/admin/orders").json()["overview"]
+        self.assertEqual(updated["sheets_to_print"], {"Non Foil": 0, "Foil": 22, "Surge Foil": 0})
+        self.assertEqual(updated["by_status"]["Ready"], 2)
 
     def test_token_lifetime_and_throttle(self):
         self.assertEqual(self.login().status_code, 200)

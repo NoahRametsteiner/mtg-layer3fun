@@ -148,6 +148,14 @@ class WorkshopTest(unittest.TestCase):
                     ).status_code,
                     400,
                 )  # A locked code stays invalid.
+                with database() as db:
+                    db.execute("UPDATE sends SET created=created-61 WHERE email='other@example.com'")  # Advance the resend cooldown.
+                sign_in("Other@example.com")  # A second valid login must count as the same verified customer.
+                with database() as db:
+                    self.assertEqual(
+                        [row["email"] for row in db.execute("SELECT email FROM verified_users ORDER BY email")],
+                        ["friend@example.com", "other@example.com"],
+                    )  # Both verified customers count, including the signed-out buyer and the non-buyer.
 
     def test_moxfield_export(self):
         rows = catalog.identifiers(
