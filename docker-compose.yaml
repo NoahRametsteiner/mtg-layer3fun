@@ -14,12 +14,12 @@ services:
     volumes:
       - workshop-data:/app/data # Preserve sessions, order history and pending email across rebuilds.
     restart: unless-stopped # Bring the workshop back after a host restart.
-#    networks:
-#      - ext-proxy
+    networks:
+      - ext-proxy
 
 volumes:
   workshop-data: {} # Let Docker create and own the persistent database volume.
 
-#networks:
-#  ext-proxy:
-#    external: true
+networks:
+  ext-proxy:
+    external: true
