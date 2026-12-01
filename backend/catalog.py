@@ -76,6 +76,7 @@ def printing(card):
         "name": card["name"],
         "set": card["set"].upper(),  # Identify the card and expansion.
         "number": card["collector_number"],
+        "lang": card["lang"],  # Preserve the selected printing's language for decklist exports.
         "set_name": card["set_name"],  # Identify its artwork variant.
         "art": images[0]["art_crop"] if images else "",  # Use a horizontal crop in the catalog.
         "faces": [image["normal"] for image in images],  # Show every available face in the picker.

@@ -7,6 +7,18 @@ export const sheetCount = (copies) => Math.ceil(copies / cardsPerSheet) // Charg
 const euroFormat = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'EUR' }) // Follow the visitor's number formatting.
 export const euros = (cents) => euroFormat.format(cents / 100) // Convert cents only when displaying a price.
 
+export function proxxiedDecklist(items, finish) {
+  return items.filter((row) => row.finish === finish).map(({ card, qty }) => {
+    if (!card.set || card.number == null || card.number === '') {
+      throw new Error('Missing set or collector number for ' + card.name + '.') // Never silently substitute different art.
+    }
+    // Older receipts kept the language in Scryfall's /card/set/number/language/name URL.
+    const savedLanguage = card.url?.match(/^https?:\/\/(?:www\.)?scryfall\.com\/card\/[^/?#]+\/[^/?#]+\/([a-z]{2,3})\//i)?.[1]
+    const language = card.lang || savedLanguage || 'en' // English Scryfall URLs omit the language segment.
+    return `${qty}x ${card.name} (${card.set.toLowerCase()}) ${card.number} lang:${language}` // Preserve suffixes and alternate printings.
+  }).join('\n') // One printing per line, ready to paste into Proxxied.
+}
+
 export async function api(path, body) {
   const options =
     body === undefined

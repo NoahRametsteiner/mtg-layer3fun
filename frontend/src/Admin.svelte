@@ -2,6 +2,7 @@
   import Saturn from './Saturn.svelte' // Share the original globe and independently orbiting ASCII rings.
   import { onMount } from 'svelte' // Check the server-side admin session when the page opens.
   import { api, countCards, euros } from './shared.js' // Use the same receipt and EUR formatting as My orders.
+  import CopyDecklist from './CopyDecklist.svelte' // Export the exact printings on this admin receipt.
   import ReceiptLines from './ReceiptLines.svelte' // Share saved price details with the other receipt view.
   import Icon from './Icon.svelte' // Keep the admin interface consistent with the workshop.
 
@@ -194,6 +195,7 @@
               {order.email} · {new Date(order.created * 1000).toLocaleDateString()} · {copies} {copies === 1 ? 'card' : 'cards'} · {euros(order.total_cents)}
             </span>
           </summary>
+          <CopyDecklist items={order.items} />
           <ReceiptLines {order} />
         </details>
         <form class="admin-status" on:submit|preventDefault={() => save(order)}>
